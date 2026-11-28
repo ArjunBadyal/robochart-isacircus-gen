@@ -491,6 +491,12 @@ operation parseActionOrMarker(a: Any, owner: Any): String{
 
 
 [%operation Z!CallAction parseCallAction(): String{
+	//a call of a defined operation (Rule 67, CONTROLLER_PLAN 9.2) in a transition action: the Trans-core theory has no
+	//operation processes (only the Transc paragraphs), so the call is abstracted to Skip (29 Nov 2026, found with
+	//mod_op; to be confirmed by Fang). Other calls unchanged.
+	if(self.name.word.startsWith("stm_op_")){
+		return "Skip";
+	}
 	if(self.exprList.isDefined()){
 		return  self.name.word + "\\<cdot>" + self.exprList.parseZExprList() ;
 	} else {

@@ -982,6 +982,31 @@ instance context, ControllerRef and RoboticPlatformRef followed, instance names)
 HOL-CSP template (the module paragraphs; checking only one locale), 2 for the test models mod1, mod_term, mod_op,
 GenAll, Isabelle and the FDR comparisons with thy2csp (including the A/B check of the termination).
 
+STATUS (29 Nov 2026): implemented on controller-layer (RC2Z.eol, HOL-CSP templates; circusM2T.egl not changed).
+- Structure as planned: action paragraphs renamingController_<c>, composeControllers_<m>, Buffer_<k>_<m>(full, v),
+  modMemory_<m>(vars), module_action_<m> in one BasicProcess (module_proc_<m>); decision 5 by enterControllerInstance
+  (no clones; instance names <c>_<module FQN>, machines <m>_<c>_<module FQN>). The defects of the table above are gone
+  with the rewrite (Rules 1, 12, 14-18 replaced).
+- Found and added on the way: M1 (`set_v!init ->` before composeControllers; the first FDR run of mod1 showed it);
+  multi-file modules (RctLoader gives the selected file alone; for a model with a module RC2Z moves the referenced
+  resources into the model's resource, absorbReferencedResources, so that RC!X.all() sees the definitions in other
+  files); only for models with a module: unsupported expressions become GENERATOR_ERROR_expression_<kind> (gated:
+  elsewhere "nothing" is the CC signal of an untranslated precondition, c9b), timed conditions ignored and wait is Skip
+  (SEMANTICS_DIFFERENCES 36). For operations: constants declared (ChemicalDetector's changeDirection); a call of a
+  defined operation with arguments parenthesised (in a transition action it is the argument of assume; found with
+  mod_op, missed by ctl_op, whose calls are in entry actions); in the Trans core such a call is abstracted to Skip,
+  since that theory has no operation processes (TO BE CONFIRMED by Fang).
+- Verified (29 Nov 2026): mod1, mod_term, mod_op: GenAll; Isabelle (RC_HOL-CSP of AG-dev trigger-fqn-naming 8a1b63e):
+  HOL-CSP and Trans core load, one locale each; FDR against RoboTool's CSP-M (AG-dev `controller-fdr/module/`): mod1
+  (second run), mod_term, mod_op equal in T, F, FD both ways; A/B termination check (exception against option 2) equal;
+  mod_term deadlocks in G and M alike (model). Real models: ChemicalDetector's Module generates (one warning: a timed
+  condition ignored) and its HOL-CSP theory loads (243 s); its Trans core stopped at a ddlf lemma after the 30-minute
+  timeout (issue T); ScrewDetection_module generates and stops in Isabelle at GENERATOR_ERROR_expression_SetComp (a set
+  comprehension, known limitation); no FDR comparison of the two (thy2csp does not transcribe records, sequences,
+  toolkit functions). Regression of the 46 models and the operation models against d6f29ae: byte-identical or the
+  known order differences, except the parentheses in c7, ctl_op, op_nested.
+- Not done: a test of a bidirectional connection (M4); two instances of one controller definition; the IsaCircus side.
+
 ### 9.4 Rules for every step
 
 Gate every change on "the model has an operation" or "the model has a module". `circusM2T.egl` is not changed:

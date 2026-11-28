@@ -261,6 +261,22 @@ operations unchanged (46 regression models against 589f23b).
 28 Nov 2026, branch controller-layer (Fang)
 Change record completed from 25 Nov 2026 (the five entries above; comments only, the output unchanged). From now
 on, every commit that changes an EOL file adds its entry here.
+
+28-29 Nov 2026, branch controller-layer (Fang)
+Module level (docs/CONTROLLER_PLAN.md Section 9.3; decisions 1, 2, 5 of Fang, 28 Nov 2026; docs/SEMANTICS_DIFFERENCES.md
+entries 29-33, 36; Chapter 4 Rules 1, 12, 14-18). replaceRef no longer clones ControllerRef and RoboticPlatformRef;
+the controller instances of a module are translated by Rule 19 with the names <instance>_<module FQN>
+(enterControllerInstance, ~cinst, ControllerDef.FQN Case 0); Rule 15 renamingController_<c> (platform connections,
+qualified channels of the connections between controllers, set_EXT_v_<c>, unconnected events hidden), Rule 14
+composeControllers_<m> (synchronous connections synchronised and hidden), Rules 17, 18 one paragraph per buffer
+(c.bidirec), Rule 12 modMemory_<m> with the initial values and set_v!init first (M1), Rule 1 module_action_<m> with
+option 2 and terminate hidden. For a model with a module, the resources that it references are moved into the model's
+resource (absorbReferencedResources); instController falls back on the containment. Only in models with a module:
+unsupported expressions become GENERATOR_ERROR_expression_<kind>, timed transition conditions are ignored and wait is
+Skip (as RoboTool's untimed semantics). Also, for operations (CONTROLLER_PLAN 9.2): the constants of an operation are
+declared (declareConstants). Templates (not EOL): a call stm_op_<FQN> with arguments parenthesised; in the Trans core
+abstracted to Skip. Output of models without a module: unchanged against d6f29ae, except the parentheses in models
+calling a defined operation with arguments (c7 and the operation tests).
 ******************************/
 
 
@@ -326,6 +342,11 @@ TBD: Rule 55 and Rule 68
 //EMF proxy without attributes; translated, it gives empty names (_out, __in) and no channel declarations.
 //The plugin loads the files the model depends on (RctLoader); stop here if anything is still unresolved.
 checkNoUnresolvedProxies();
+
+//Module level (29 Nov 2026, decision 5): see absorbReferencedResources. Only for a model with a module.
+if(RC!RCModule.all().size() > 0){
+	absorbReferencedResources();
+}
 
 //var pkg =  RC!RCPackage.all().selectOne(p|p.name = "Chemical");
 RC!RCPackage.all().println();
@@ -448,6 +469,8 @@ if(RC!StateMachineDef.all().size()>0){
 //Generator issue GG (22 Nov 2026): the warnings of createFunctionDefsAsAxParas (name clashes of imported
 //functions) on the first action paragraph (attribute generatorNote, read by the plugin and dev-tools; printed as
 //a comment by circusM2T.egl), as no paragraph exists when the functions are declared
+//the warnings about ignored timed conditions (29 Nov 2026), with those of GG
+functionNotes.addAll(timedNotes());
 if(functionNotes.size() > 0){
 	var notePara = Z!ActionPara.all().first();
 	if(notePara.isDefined()){
@@ -964,6 +987,9 @@ operation instController(i: Any): RC!ControllerDef{
 			return c;
 		}
 	}
+	//module level (29 Nov 2026): a controller defined in another file (reached through a ControllerRef) is not among
+	//RC!ControllerDef.all(), which contains the selected file only (RctLoader); its containment is followed instead
+	return containerOfKind(i, "ControllerDef");
 }
 
 operation instFQN(i: Any): String{
@@ -1127,24 +1153,10 @@ operation createPredList(predSeq: Sequence<Z!Pred>): Z!CPredList{
 
 operation replaceRef(){
 
-	for(pltf in RC!RoboticPlatformRef.all()){
-		var pltf_new = clone(pltf.ref);
-		pltf_new.name = pltf.name;
-	 		
-	 	module(pltf).nodes.add(pltf_new);
-	}
-	
-
-	for(ctlr in RC!ControllerRef.all()){
-
-		var ctl_new = clone(ctlr.ref);
-		ctl_new.name = ctlr.name;
-	 		
-	 	module(ctlr).nodes.add(ctl_new);
-//	 	module(ctlr).nodes.remove(ctlr);//THIS is commented out BECAUSE EOL will fail, msg: Unknown reason, for both the cases that taking  EMF model and rct as source model
-//	 	delete ctlr;
-		
-	}
+	//Platform and controller references (decision 5 of Fang, 28 Nov 2026, CONTROLLER_PLAN 9.3): NO copy either; the
+	//module translation follows .ref (platformDefOf, ctrlDefOf) and computes the names of the controller instances
+	//(ctrlInstFQN, enterControllerInstance). Before, a clone of the definition was added to the module and the
+	//reference stayed, as for the machines before 25 Nov 2026.
 	
 	//State machine references (decision of Fang, 25 Nov 2026, CONTROLLER_PLAN 7.5): NO copy of the referenced
 	//definition is inserted any more. The controller translation follows stmr.ref and computes the names of the
@@ -1274,101 +1286,386 @@ operation createVarDecl(c: RC!Variable):Z!VarDecl{
 	return varDecl;
 }
 
-//CSP Rule 1 
+/* Module level (Chapter 4 Rules 1, 12, 14-18), rewritten 28-29 Nov 2026 (CONTROLLER_PLAN 9.3; decisions 1, 2, 5 of
+   Fang, 28 Nov 2026). The module is translated as the controller: action paragraphs of one BasicProcess, printed by
+   the HOL-CSP template as fixrecs of the locale actions.
+   - Decision 5: ControllerRef and RoboticPlatformRef are not cloned (replaceRef); the translation follows .ref, and
+     the names of a controller instance are <instance name>_<module FQN> (enterControllerInstance, ~cinst; the
+     machines inside take their names from it, so the instance context is module, controller, machine).
+   - Each controller instance: Rule 19 with the instance names (createControllerAsProcessPara), then Rule 15
+     (renamingController_<instance>): an event connected to the platform is renamed to the platform event; an event
+     of a connection between controllers to the qualified channel <event>_<instance FQN>_in/_out (a synchronous
+     connection: the channel of the source, the target's in and out swapped, as Rule 15 and the CSP-M; an
+     asynchronous one: each end its own channel, joined by a buffer); set_EXT_v of a variable that the platform
+     provides to set_EXT_v_<instance FQN>; the events connected to nothing are hidden (M2, SEMANTICS_DIFFERENCES 30).
+   - Rule 14 composeControllers_<module>: right-nested, synchronised on the synchronous connections between the
+     controllers and terminate; those connections hidden afterwards (M3, entry 31).
+   - Rules 17, 18: one paragraph per buffer, Buffer_<k>_<module>(full, v), one place, as the CSP-M (a new value
+     overwrites); the second direction for c.bidirec (M4, entry 32; before c.bidirect, not a feature). Option 2: every
+     state offers terminate -> Skip.
+   - Rule 12 modMemory_<module>(vars): set_v?x -> set_EXT_v_<c>!x -> ... (the controllers that require v, by name),
+     terminate -> Skip (option 2); called with the initial values (M1, entry 29). Without platform variables no
+     memory.
+   - M1 (entry 29): set_v!init -> ... before composeControllers for the platform variables with an initial value.
+   - Rule 1 module_action_<module> = ((buffers [| buffer channels, terminate |] (composeControllers [| set_v,
+     set_EXT_v_<c>, terminate |] modMemory)) \ (buffer channels, set_EXT_v_<c>)) \ {terminate}. Option 2 (decision 2)
+     instead of the exception of Rule 1 (left out on purpose, see the header); terminate hidden at the end, as the
+     CSP-M (\{|terminate|}).
+   Before: Rules 1, 12, 14-18 built process paragraphs with errors (CONTROLLER_PLAN 9.3, the table of 28 Nov 2026),
+   and no module model could be generated. Only models with a module reach this code. */
+
+//CSP Rule 1
 operation createModuleAsProcessPara(m: RC!RCModule): Z!ProcessPara{
-
-	//declare channels for module m
-	("line 703, m.type = " + m.type()).println();
 	m.createchanParaModule();
-	"line 703".println();
-	
-	var ctrls = m.nodes.select(n|n.instanceOf(RC!ControllerDef)).asSequence();
-	//here has to be RC!ControllerDef instead of RC!Controller, the latter includes ControllerRef
-	
-	var cons = m.connections;
-	
-	var roboticPlatform = m.nodes.selectOne(n|n.instanceOf(RC!RoboticPlatform));
-	var asyncs = cons.select(c|c.`async` and Set{c.from, c.to}.excludes(roboticPlatform));
-	
-	var evasyncs = new Set<String>;
-	for(c in asyncs){
-		evasyncs.add(c.eto.name);
-		evasyncs.add(c.efrom.name);
-	}	
-	evasyncs.add("terminate");
-	
-	//to create processpara for composeControllers(m,ctrls,cons),so that it can be called
-	var composeControllersPara = composeControllers(m,ctrls,cons).createProcessPara("composeControllers_" + m.FQN(), false);
-	
-	
-	
-	//step1: paralleled buffers
-	//Manual modifiey: [| terminate |] c: asyncs . buffer(c)
-	//Manual original: it is interleaving buffers, terminate is added to deal with EXCEPTION operator issue
-	
-	var bufferSet;
-	for(c in asyncs){
-		bufferSet.add(buffer(c).name.word.createCallProcess());
-	}
-	("asyncs.size = " +asyncs.size()).println();
-	
-	var proc1;
-	if(asyncs.size()>1){
-		proc1 = createParallelProcessFromProcSet(Set{"terminate"},
-												 bufferSet);
-		// terminate is added to deal with EXCEPTION operator issue
-	} else if(asyncs.size()=1){
-		"line 739".println();
-		proc1 = buffer(asyncs.at(0)).name.word.createCallProcess();
-	} else if(asyncs.size()=0){
-		"line 741".println();
-	//TO DO
-	//is this case possible? YES
-	("proc1 is defined? " + proc1.isDefined()).println();
-		delete proc1;
-		("proc1 is defined? " + proc1.isDefined()).println();
-	}
-	
+	var rpNode = platformNodeOf(m);
+	var rp = platformDefOf(m);
+	var cons = m.connections.asSequence();
+	var insts = m.nodes.select(n | n.isKindOf(RC!Controller)).asSequence();
 
-	
-	//step 2: parallel
-	//Manual: modMemory(m) |[memoryChannels1(m)]| composeControllers(m,ctrls,cons)
-	var memoryChannels = memoryChannels(m);
-		"line 753".println();
-	memoryChannels.add("terminate");
-	//this terminate is added to deal with the EXCEPTION operator issue
-	var proc2 = createParallelProcess(memoryChannels(m), 
-									  modMemory(m).name.word.createCallProcess(), 
-									  composeControllersPara.name.word.createCallProcess()
-									  );
-	
-	//step 3: parallel
-	//Manual: proc1 [|evasyncs union {terminate}|]  proc2
-	var proc;
-	if(asyncs.size()>0){
-		proc = createParallelProcess(evasyncs.
-									 proc1,
-									 proc2);
-	} else{
-		proc = proc2;
+	//channels of the connections between controllers and of the controllers' copies of platform variables
+	var modChans = createChannelPara("module_connection_channels_" + m.FQN());
+	for(con in cons.select(c | c.from.isKindOf(RC!Controller) and c.to.isKindOf(RC!Controller))){
+		modChans.declList.decls.add(Sequence{ctrlQualChan(con.efrom, con.from) + "_in", ctrlQualChan(con.efrom, con.from) + "_out"}.eventChannelDecl(con.efrom));
+		if(con.`async`){
+			modChans.declList.decls.add(Sequence{ctrlQualChan(con.eto, con.to) + "_in", ctrlQualChan(con.eto, con.to) + "_out"}.eventChannelDecl(con.eto));
+		}
 	}
-	
-	
-	//step 4: hide
-	var hiddenModuleChannels = hiddenModuleChannels(m);
-	hiddenModuleChannels.add("terminate");	
-	//this terminate is added to deal with the EXCEPTION operator issue
-	
-	proc = proc.createHideProcess(hiddenModuleChannels);
-	
-	//step 5: exception
-//	proc = createExceptionProcess(Set{"terminate"}, proc, createSkipAction());  //TBC ??
-	
-	//step 6: hide terminate
-//	proc = proc.createHideProcess(Sequence{"terminate"});
-	
-	//step 5: processpara
-	proc.createProcessPara("RCModule_" + m.FQN(), false);
+	var pvars = new Sequence;
+	if(rp.isDefined()){
+		pvars = allLocalVariables(rp).asSequence();
+	}
+	for(v in pvars){
+		for(ci in insts.select(c | requiredVariables(ctrlDefOf(c)).exists(x | x.name = v.name))){
+			modChans.declList.decls.add(Sequence{modCopyChan(v, ci)}.createChannelDecl(v.type.createTypeExpr()));
+		}
+	}
+
+	//Rule 19 per controller instance, then Rule 15
+	for(ci in insts){
+		enterControllerInstance(ci);
+		createControllerAsProcessPara(ctrlDefOf(ci));
+		renamingControllerPara(m, ci, cons, rpNode, pvars);
+		leaveControllerInstance(ci);
+	}
+
+	//Rule 14
+	composeControllersAction(insts, cons).createActionPara("composeControllers_" + m.FQN());
+	var action = ("composeControllers_" + m.FQN()).createCallAction();
+
+	//Rule 12
+	if(pvars.size() > 0){
+		//M1 (SEMANTICS_DIFFERENCES 29), as the CSP-M (CModuleGenerator): set_v!init -> before composeControllers, for
+		//every platform variable with an initial value, in the order of the variables; the memory forwards it to the
+		//copies of the controllers. Visible, as set_v.
+		var withInit = pvars.select(v | v.initial.isDefined());
+		var t = withInit.size() - 1;
+		while(t >= 0){
+			action = createPrefixingAction(createOutputCommunicationFromZExpr("set_" + withInit.at(t).name, withInit.at(t).initial.createExpr(), "OUTPUT"), action);
+			t = t - 1;
+		}
+		var memPara = modMemoryPara(m, insts, pvars);
+		var initial = new Sequence<Z!Expr>;
+		for(v in pvars){
+			initial.add(v.getInitialOrDefaultValueAsExpr());
+		}
+		var cs = new Set<String>;
+		var copies = new Sequence<String>;
+		for(v in pvars){
+			cs.add("set_" + v.name);
+			for(ci in insts.select(c | requiredVariables(ctrlDefOf(c)).exists(x | x.name = v.name))){
+				cs.add(modCopyChan(v, ci));
+				copies.add(modCopyChan(v, ci));
+			}
+		}
+		cs.add("terminate");
+		action = createParallelAction(cs, action, memPara.name.word.createCallAction(initial));
+		if(copies.size() > 0){
+			action = action.createHideAction(copies);
+		}
+	}
+
+	//Rules 17, 18
+	var buffers = new Sequence;
+	var bufChans = new Sequence<String>;
+	var k = 0;
+	for(con in cons.select(c | c.`async` and c.from.isKindOf(RC!Controller) and c.to.isKindOf(RC!Controller))){
+		buffers.add(bufferPara(m, k, con.efrom, con.from, con.eto, con.to));
+		k = k + 1;
+		bufChans.add(ctrlQualChan(con.efrom, con.from) + "_out");
+		bufChans.add(ctrlQualChan(con.eto, con.to) + "_in");
+		if(con.bidirec){
+			buffers.add(bufferPara(m, k, con.eto, con.to, con.efrom, con.from));
+			k = k + 1;
+			bufChans.add(ctrlQualChan(con.eto, con.to) + "_out");
+			bufChans.add(ctrlQualChan(con.efrom, con.from) + "_in");
+		}
+	}
+	if(buffers.size() > 0){
+		var bufAction = buffers.at(0);
+		var j = 1;
+		while(j < buffers.size()){
+			bufAction = createParallelAction(Set{"terminate"}, bufAction, buffers.at(j));
+			j = j + 1;
+		}
+		var cs = new Set<String>;
+		cs.addAll(bufChans);
+		cs.add("terminate");
+		action = createParallelAction(cs, bufAction, action).createHideAction(bufChans);
+	}
+
+	action = action.createHideAction(Sequence{"terminate"});
+	action.createActionPara("module_action_" + m.FQN());
+
+	var actionParaSeq = new Sequence<Z!ActionPara>;
+	for(action_para in Z!ActionPara.all()){
+		actionParaSeq.add(action_para);
+	}
+	var basicProcess = actionParaSeq.createBasicProcess("module_action_" + m.FQN());
+	return basicProcess.createProcessPara("module_proc_" + m.FQN(), true);
+}
+
+//the platform of a module (a RoboticPlatformDef or a RoboticPlatformRef, as a node of the module) and its definition
+operation platformNodeOf(m: RC!RCModule): Any{
+	return m.nodes.selectOne(n | n.isKindOf(RC!RoboticPlatform));
+}
+
+operation platformDefOf(m: RC!RCModule): Any{
+	var n = platformNodeOf(m);
+	if(n.isDefined() and n.isKindOf(RC!RoboticPlatformRef)){
+		return n.ref;
+	}
+	return n;
+}
+
+//decision 5: a controller instance of a module (a ControllerDef in the module or a ControllerRef) and its definition
+operation ctrlDefOf(ci: Any): RC!ControllerDef{
+	if(ci.isKindOf(RC!ControllerRef)){
+		return ci.ref;
+	}
+	return ci;
+}
+
+operation moduleOfNode(n: Any): RC!RCModule{
+	for(md in RC!RCModule.all()){
+		if(md.nodes.includes(n)){
+			return md;
+		}
+	}
+}
+
+operation ctrlInstFQN(ci: Any): String{
+	return ci.name + "_" + moduleOfNode(ci).FQN();
+}
+
+//while the definition of ci is translated as the instance ci, ControllerDef.FQN() gives ctrlInstFQN(ci); the names of
+//the local variables of its inline machines are computed again (machines referenced by sref: enterInstance)
+operation enterControllerInstance(ci: Any){
+	var d = ctrlDefOf(ci);
+	d.~cinst = ci;
+	for(i in d.machines.select(x | x.isKindOf(RC!StateMachineDef))){
+		FQNllLocalVariables(i);
+	}
+}
+
+operation leaveControllerInstance(ci: Any){
+	var d = ctrlDefOf(ci);
+	d.~cinst = null;
+	for(i in d.machines.select(x | x.isKindOf(RC!StateMachineDef))){
+		FQNllLocalVariables(i);
+	}
+}
+
+//the channel of the event e of the controller instance ci at the module level
+operation ctrlQualChan(e: RC!Event, ci: Any): String{
+	return e.name + "_" + ctrlInstFQN(ci);
+}
+
+//the copy of the platform variable v in the controller instance ci (written by the module memory)
+operation modCopyChan(v: RC!Variable, ci: Any): String{
+	return "set_EXT_" + v.name + "_" + ctrlInstFQN(ci);
+}
+
+//the channel declaration of the in/out pair names of the event e (with the type of e)
+operation Sequence<String> eventChannelDecl(e: RC!Event): Z!ChannelDecl{
+	if(e.type = null){
+		return self.createChannelDecl();
+	}
+	return self.createChannelDecl(e.type.createTypeExpr());
+}
+
+//the events of a controller definition: its own and those of its defined interfaces
+operation ctrlEvents(d: RC!ControllerDef): Sequence{
+	var evts = new Sequence;
+	evts.addAll(d.events);
+	for(defined_interface in d.interfaces){
+		for(e in defined_interface.events){
+			if(not evts.includes(e)){
+				evts.add(e);
+			}
+		}
+	}
+	return evts;
+}
+
+//Rule 15 (renamingController), variant (ii) one level up; see the comment at the head of the module rules
+operation renamingControllerPara(m: RC!RCModule, ci: Any, cons: Sequence, rpNode: Any, pvars: Sequence): Z!ActionPara{
+	var d = ctrlDefOf(ci);
+	var L = new Sequence<String>;
+	var R = new Sequence<String>;
+	var connected = new Sequence;
+	for(con in cons){
+		if(con.from = ci){
+			connected.add(con.efrom);
+			if(con.to = rpNode){
+				L.add(con.efrom.name + "_in");  R.add(con.eto.name + "_in");
+				L.add(con.efrom.name + "_out"); R.add(con.eto.name + "_out");
+			} else if(con.to.isKindOf(RC!Controller)){
+				L.add(con.efrom.name + "_in");  R.add(ctrlQualChan(con.efrom, ci) + "_in");
+				L.add(con.efrom.name + "_out"); R.add(ctrlQualChan(con.efrom, ci) + "_out");
+			}
+		}
+		if(con.to = ci){
+			connected.add(con.eto);
+			if(con.from = rpNode){
+				L.add(con.eto.name + "_in");  R.add(con.efrom.name + "_in");
+				L.add(con.eto.name + "_out"); R.add(con.efrom.name + "_out");
+			} else if(con.from.isKindOf(RC!Controller)){
+				if(con.`async`){
+					L.add(con.eto.name + "_in");  R.add(ctrlQualChan(con.eto, ci) + "_in");
+					L.add(con.eto.name + "_out"); R.add(ctrlQualChan(con.eto, ci) + "_out");
+				} else {
+					L.add(con.eto.name + "_in");  R.add(ctrlQualChan(con.efrom, con.from) + "_out");
+					L.add(con.eto.name + "_out"); R.add(ctrlQualChan(con.efrom, con.from) + "_in");
+				}
+			}
+		}
+	}
+	for(v in pvars){
+		if(requiredVariables(d).exists(x | x.name = v.name)){
+			L.add("set_EXT_" + v.name); R.add(modCopyChan(v, ci));
+		}
+	}
+	var hidden = new Sequence<String>;
+	for(e in ctrlEvents(d)){
+		if(not connected.includes(e)){
+			hidden.add(e.name + "_in");
+			hidden.add(e.name + "_out");
+		}
+	}
+	var action = ("controller_action_" + ctrlInstFQN(ci)).createCallAction();
+	if(hidden.size() > 0){
+		action = action.createHideAction(hidden);
+	}
+	if(L.size() > 0){
+		action = action.createRenameAction(L, R);
+	}
+	return action.createActionPara("renamingController_" + ctrlInstFQN(ci));
+}
+
+//Rule 14: the channels of the synchronous connections between the instance head and the instances of tail
+operation internalCtrlConnChans(head: Any, tail: Sequence, cons: Sequence): Sequence<String>{
+	var chans = new Sequence<String>;
+	for(con in cons){
+		if(not con.`async` and con.from.isKindOf(RC!Controller) and con.to.isKindOf(RC!Controller) and
+		   ((con.from = head and tail.includes(con.to)) or (con.to = head and tail.includes(con.from)))){
+			for(suffix in Sequence{"_in", "_out"}){
+				var ch = ctrlQualChan(con.efrom, con.from) + suffix;
+				if(not chans.includes(ch)){
+					chans.add(ch);
+				}
+			}
+		}
+	}
+	return chans;
+}
+
+operation composeControllersAction(insts: Sequence, cons: Sequence): Z!CircusAction{
+	var head = insts.at(0);
+	var headCall = ("renamingController_" + ctrlInstFQN(head)).createCallAction();
+	if(insts.size() = 1){
+		return headCall;
+	}
+	var tail = insts.clone();
+	tail.removeAt(0);
+	var connevts = internalCtrlConnChans(head, tail, cons);
+	var sync = new Set<String>;
+	sync.addAll(connevts);
+	sync.add("terminate");
+	var action = createParallelAction(sync, headCall, composeControllersAction(tail, cons));
+	if(connevts.size() > 0){
+		action = action.createHideAction(connevts);
+	}
+	return action;
+}
+
+//Rules 17, 18: one buffer from the end (efrom, cfrom) to the end (eto, cto), as one paragraph with the parameters
+//b__f (full) and, for a typed event, v__b (the value held); returns the call of its initial state (empty)
+operation bufferPara(m: RC!RCModule, k: Integer, efrom: RC!Event, cfrom: Any, eto: RC!Event, cto: Any): Z!CircusAction{
+	var name = "Buffer_" + k + "_" + m.FQN();
+	var fromChan = ctrlQualChan(efrom, cfrom) + "_out";
+	var toChan = ctrlQualChan(eto, cto) + "_in";
+	var terminateSkip = createPrefixingAction(createSynchCommunication("terminate"), createSkipAction());
+	var full = createMemPredEquality("b__f", "True");
+	var branches = new Sequence<Z!CircusAction>;
+	var pa = new Z!ParamAction;
+	pa.isParamCommand = true;
+	pa.declList = new Z!ZDeclList;
+	var d1 = new Z!VarDecl;
+	d1.nameList = createNameList(Sequence{"b__f"});
+	d1.expr = "boolean".createRefExpr(false,false);
+	pa.declList.decls.add(d1);
+	var initial;
+	if(efrom.type = null){
+		branches.add(createPrefixingAction(createSynchCommunication(fromChan), name.createCallAction(Sequence{"True".createRefExpr(false,false)})));
+		branches.add(createGuardedAction(full, createPrefixingAction(createSynchCommunication(toChan), name.createCallAction(Sequence{"False".createRefExpr(false,false)}))));
+		initial = name.createCallAction(Sequence{"False".createRefExpr(false,false)});
+	} else {
+		var d2 = new Z!VarDecl;
+		d2.nameList = createNameList(Sequence{"v__b"});
+		d2.expr = efrom.type.createTypeExpr();
+		pa.declList.decls.add(d2);
+		branches.add(createPrefixingAction(createInputCommunication(fromChan, "x__v"), name.createCallAction(Sequence{"True".createRefExpr(false,false), "x__v".createRefExpr(false,false)})));
+		branches.add(createGuardedAction(full, createPrefixingAction(createOutputCommunicationFromString(toChan, "v__b", "OUTPUT"), name.createCallAction(Sequence{"False".createRefExpr(false,false), "v__b".createRefExpr(false,false)}))));
+		initial = name.createCallAction(Sequence{"False".createRefExpr(false,false), efrom.type.defaultValueAsZExpr()});
+	}
+	branches.add(terminateSkip);
+	pa.circusAction = branches.createSequenceAsExtchoiceAction();
+	pa.createActionPara(name);
+	return initial;
+}
+
+//Rule 12: the module memory over the platform variables; see the comment at the head of the module rules
+operation modMemoryPara(m: RC!RCModule, insts: Sequence, vars: Sequence): Z!ActionPara{
+	var name = "modMemory_" + m.FQN();
+	var names = vars.collect(v | v.name);
+	var branches = new Sequence<Z!CircusAction>;
+	for(v in vars){
+		var newNames = new Sequence<String>;
+		for(n in names){
+			if(n = v.name){
+				newNames.add("x__v");
+			} else {
+				newNames.add(n);
+			}
+		}
+		var act = name.createCallAction(newNames.createRefExprSeq(false,false));
+		var targets = insts.select(c | requiredVariables(ctrlDefOf(c)).exists(x | x.name = v.name));
+		var t = targets.size() - 1;
+		while(t >= 0){
+			act = createPrefixingAction(createOutputCommunicationFromString(modCopyChan(v, targets.at(t)), "x__v", "OUTPUT"), act);
+			t = t - 1;
+		}
+		branches.add(createPrefixingAction(createInputCommunication("set_" + v.name, "x__v"), act));
+	}
+	branches.add(createPrefixingAction(createSynchCommunication("terminate"), createSkipAction()));
+	var action = new Z!ParamAction;
+	action.isParamCommand = true;
+	action.circusAction = branches.createSequenceAsExtchoiceAction();
+	action.declList = new Z!ZDeclList;
+	for(v in vars){
+		action.declList.decls.add(createVarDecl(v));
+	}
+	return action.createActionPara(name);
 }
 
 
@@ -1393,7 +1690,8 @@ operation Set<Z!CircusProcess> createInterleaveProcess(): Z!CircusProcess{
 //channel decleration and channelset declaration for module
 operation RC!RCModule createchanParaModule()  {
 	
-	var roboticPlatform = self.nodes.selectOne(n|n.instanceOf(RC!RoboticPlatform));
+	//the platform definition, also through a RoboticPlatformRef (decision 5, 28 Nov 2026)
+	var roboticPlatform = platformDefOf(self);
 	
 	//CASE 1. declaring robotic platform events as channels
 	//e.g., CSPM: channel p1
@@ -1708,180 +2006,6 @@ operation requiredOperations(c: RC!Context): Set<RC!Operation>{
 
 
 
-//Rule 12, Memory in the manual is factored out as a function "mod_memory"
-operation modMemory(m: RC!RCModule): Z!ProcessPara{
-	var rp = m.nodes.selectOne(n|n.instanceOf(RC!RoboticPlatform));//module must have exactly one platform
-	var ctrls = m.nodes.select(n|n.instanceOf(RC!Controller));
-	var lvars = allLocalVariables(rp).asSequence();
-
-	var varsAndconts = lvars.includingAll(allConstants(rp));
-	
-	return mod_memory(varsAndconts,lvars,rp,ctrls,m);
-	//mod_memory returns a processPara, not a process. TBC
-//	return mod_memory(varsAndconts,lvars,rp,ctrls,m).createProcessPara("modMemory_" + m.FQN());
-	//constInit(c) not covered as not shown in CSPM, constant c is processed as a parameter in CSPM.
-	
-}
-
-
-//mod_memory is a function that returns a Process
-//this is a Baisc Process take a ParamAction as the mainAction because it involves prefix action
-operation mod_memory(
-					  varsAndconts:  Sequence<RC!Variable>,
-					  lvars: Sequence<RC!Variable>,
-					  rp:    RC!RoboticPlatform,
-					  ctrls: Set<RC!Controller>,
-					  m:     RC!RCModule
-					  ) 
-					  :Z!ProcessPara{	
-	
-	
-		
-	/******************************************************
-	Step 1: implementation of definition of Memory(vars) in the manual
-	*******************************************************/
-	
-	//1.1 (; c : rcontrollers(v) . set_EXT_vid(v,c)! x -> Skip))
-	var modMemory;
-	if(lvars.size>0){
-		var actionSeq_lvars = new Sequence<Z!CircusAction>;
-		
-		for(v in lvars){
-			var rcontrollers_v = ctrls.select(c|requiredVariables(c).exists(x|x.name = v.name));//by name (decision 4 of Fang, 25 Nov 2026), as the CSP-M
-			
-			var prefixAction;//(; c : rcontrollers(v) . set_EXT_vid(v,c)! x -> Skip))
-			if(rcontrollers_v.size()>0){
-						
-				if(rcontrollers_v.size() = 1){
-					var prefix = createOutputCommunicationFromString("set_Ext_" + v.name + "_" + rcontrollers_v.at(0).FQN(), "x__v", "OUTPUT");//To DO v.name is followed by rcontrollers_v.at(0).FQN(). If v.name is FQN, should be renamed as the simple name first.
-					prefixAction = createPrefixingAction(prefix, createSkipAction());
-				} else{
-					var prefix = createOutputCommunicationFromString("set_Ext_" + v.name + "_" + rcontrollers_v.at(0).FQN(), "x__v", "OUTPUT");//To DO v.name
-					prefixAction = createPrefixingAction(prefix, createSkipAction());
-					var i=1;
-					while(i< rcontrollers_v.size()){
-						var prefix = createOutputCommunicationFromString("set_Ext_" + v.name + "_" + rcontrollers_v.at(i).FQN(), "x__v", "OUTPUT");//To DO v.name
-						prefixAction = createPrefixingAction(prefix, prefixAction);
-						i++;
-					} 
-				}
-			
-			}
-			
-			//1.2 set_v -> prefixaction ;Mmory(vars)
-			//prefixaction = (set_Ext_v1 ->set_Ext_v2 -> ..-> Skip)  from 1.1
-			var commu = createInputCommunication("set_" + v.name, "x__v"); 
-			//set_vid(v)?x 
-			//TBC here we use v.name instead of FQN because we assume all variables have the fully qualified names
-			
-			var action;
-			
-			//to replace the name of v with "x__"
-			//RoboChart manual: Memory(vars[name(v):=x])
-			var new_varsAndconts_names = new Sequence<String>;
-			var varsAndconts_names = varsAndconts.getNames();
-			
-
-			var new_varsAndconts_names = new Sequence<String>;
-			var size = varsAndconts.size();
-			var i=0;
-			var elem = new String;
-			while(i<size){
-				
-				if(varsAndconts_names.at(i) = v.name){
-					new_varsAndconts_names.add("x__v");
-				}
-				else{
-					elem = varsAndconts_names.at(i);
-					new_varsAndconts_names.add(elem);				
-				}
-				i++;
-			}
-			
-			("line 1069, new_varsAndconts_names = " + new_varsAndconts_names).println();
-			("line 1070, varsAndconts_names = " + varsAndconts_names).println();
-			
-			
-			
-			if(rcontrollers_v.size() >0){
-				action = createAction2("SeqAction", 
-										createPrefixingAction(commu, prefixAction), 
-										("modMemory_"+ m.FQN()).createCallAction(new_varsAndconts_names.createRefExprSeq(false,false)));
-			} else{
-				action = createPrefixingAction(commu, 
-											   ("modMemory_"+ m.FQN()).createCallAction(new_varsAndconts_names.createRefExprSeq(false,false))
-											  );
-			}
-			actionSeq_lvars.add(action);
-		}
-		
-		
-		//1.3 extchoices among all the actions in actionSeq_lvars
-		
-		if(lvars.size()>1){
-			modMemory = actionSeq_lvars.createSequenceAsExtchoiceAction();
-		} else {//lvars.size()=1
-			modMemory = actionSeq_lvars.at(0);
-		}
-	}
-	
-	("line 1237, lvars.size = " + lvars.size()).println();
-//	("line 1237, actionSeq_lvars = " + actionSeq_lvars).println();
-	("line 1237, modMemory = " + modMemory).println();
-	
-	/******************************************************
-	Step 2: external choices with end -> Skip
-	 end -> Skip is not part of the manual, it is added to deal with
-	the issue of exception operator
-	*******************************************************/
-	modMemory = createAction2("ExtChoiceAction", 
-								modMemory, 
-								createPrefixingAction(createSynchCommunication("terminate"), createSkipAction())
-							   );
-	
-	
-	
-	/******************************************************
-	Step 3: create ParamAction on top of ctrlMemory
-	*******************************************************/
-//	return ctrlMemory;
-	var paramaction = new Z!ParamAction;
-	paramaction.isParamCommand = true;
-	paramaction.circusAction = modMemory;
-	paramaction.declList = new Z!ZDeclList;
-	
-	
-	/* action.declList  is the list of parameters, including variables and constants
-	   e.g., Memory(id__, cv1, x, m, a1, a3, c2, c3) 
-	   c2 and c3 are constants  	*/
-	
-	//add all the variables and constants as parameters
-	for(v in varsAndconts){
-//		var value = new RC!Variable;
-//		value.name = v.name;
-//		value.type = clone(v.type);
-//		action.declList.decls.add(createVarDecl(value));
-		paramaction.declList.decls.add(createVarDecl(v));
-	}
-	//e.g., Memory(id__, 0, 0, 0, (0,0), 0, const_pkg0_M_C1_c2, const_pkg0_M_C1_c3)
-	
-	var paramaction_actpara = paramaction.createActionPara("modMemory_action_" + m.FQN());
-	
-
-	/*************************************************************
-	Step 4: create Basic process taking modMemory as main action
-	**************************************************************/
-	
-	var mainActionName = paramaction_actpara.name.word;
-	var basicProcess = Sequence{paramaction_actpara}.createBasicProcess(mainActionName);
-	/* there is only one action in this Basic process */
-
-	return basicProcess.createProcessPara("modMemory_" + m.FQN(), true);		
-	
-	
-}
-
-
 //Rule 13
 // not to be implemented as a standalone operation, and has been embedded in Rule 19
 
@@ -1930,318 +2054,6 @@ operation isOpParameter(v: Any): Boolean{
 }
 
 
-//Rule 14
-operation composeControllers(
-						 	 m: RC!RCModule,
-						 	 ctrls: Sequence<RC!Controller>, 
-						  	 cons: Set<RC!Connection>): 
-							 Z!CircusProcess{
-						  
-	if(ctrls.size()=1){
-		return renamingController(m,ctrls.at(0),cons);
-	} else {
-	
-		var tail_ctrls = ctrls.clone();
-		tail_ctrls.removeAt(0);
-		
-		var renCtrlEvts_tail = new Set<String>;
-		for(c in tail_ctrls){
-			renCtrlEvts_tail = renCtrlEvts_tail.includingAll(renCtrlEvts(m,c,cons));
-		}
-		var connevts = intersect(renCtrlEvts(m,ctrls.at(0),cons), renCtrlEvts_tail);
-		connevts.add("teminate");
-		//this terminate is added to deal with the EXCEPTION operator issue
-		
-		var proc = createParallelProcess(connevts, renamingController(m,ctrls.at(0),cons), composeControllers(m,tail_ctrls,cons));
-		
-		return proc;
-		/************************************
-		the ProcessPara should be created in Rule 1 when the function composeControllers is called.
-		we do not create ProcessPara because the function composeControllers might be called multiple times to create members of the ultimate composeControllers.*************/
-	}
-	
-						  
-}
-
-
-
-
-//Rule 15
-operation renamingController(m: RC!RCModule,
-							 c: RC!Controller,
-						 	 cons: Set<RC!Connection>): 
-						 	 Z!CircusProcess{
-						  
-	var internalConns = new Set<RC!Connection>;
-	for(con in RC!Connection.all()){
-		if(con.from.instanceOf(RC!Controller) and con.to.instanceOf(RC!Controller) and (not con.`async`) and  Set{con.from, con.to}.includes(c)){
-			internalConns.add(con);
-		}
-	}
-	
-	var toPlatform = new Set<RC!Connection>;
-	for(con in RC!Connection.all()){
-		if(con.from = c and RC!RoboticPlatformDef.all().includes(con.to)){  //TBC: RC!RoboticPlatformDef.all() is the right scope??
-			toPlatform.add(con);
-		}
-	}
-	
-	var fromPlatform = new Set<RC!Connection>;
-	for(con in RC!Connection.all()){
-		if(con.to = c and RC!RoboticPlatformDef.all().includes(con.from)){ //TBC: RC!RoboticPlatformDef.all() is the right scope??
-			fromPlatform.add(con);
-		}
-	}
-	
-	var renamepairL = new Sequence<String>;
-	var renamepairR = new Sequence<String>;
-	
-	for(con in internalConns){
-		 renamepairL.add(con.eto.name +"\\<cdot>in" );
-		 renamepairR.add(con.efrom.name +"\\<cdot>out");
-	}	
-	
-	for(con in internalConns){
-		 renamepairL.add(con.eto.name +"\\<cdot>out" );
-		 renamepairR.add(con.efrom.name +"\\<cdot>in");
-	}	
-	
-	for(con in fromPlatform){
-		 renamepairL.add(con.eto.name);
-		 renamepairR.add(con.efrom.name);
-	}				  
-						  
-	for(con in toPlatform){
-		 renamepairL.add(con.efrom.name);
-		 renamepairR.add(con.eto.name);
-	}					  
-	
-	for(v in requiredConstants(c)){
-		 renamepairL.add("set_" + v.name);
-		 renamepairR.add("set_" + v.name + "_" + m.FQN()); //TBC,vid(v,c):  v.name should be the simple name so that can be followed by m.FQN()s
-	}	
-	
-	var proc = createControllerAsProcessPara(c).name.word.createCallProcess().createRenameProcess(renamepairL, renamepairR);
-	
-	return proc;
-}
-
-//Rule 16, renaming control events. the return type is different from the manual (Z!ChannelSet)
-operation renCtrlEvts(m: RC!RCModule,
-					  c: RC!Controller,
-					  cons: Set<RC!Connection>): 
-					 Set<String>{
-					 
-	var internalConns = new Set<RC!Connection>;
-	for(con in RC!Connection.all()){
-		if(con.from.instanceOf(RC!Controller) and con.to.instanceOf(RC!Controller) and (not con.`async`) and  Set{con.from, con.to}.includes(c)){
-			internalConns.add(con);
-		}
-	}
-	
-	var cs = new Set<String>;
-	for(con in internalConns){
-		cs.add(con.efrom.name);
-	}				 
-	
-	cs.add("terminate");
-	("line 1432, c.isTypeOf(RC!Context) is " + c.isTypeOf(RC!Context)).println();
-	("line 1433, c.type() = " + c.type()  ).println();
-	for(v in requiredConstants(c)){
-		 cs.add("set_" + v.name + "_" + m.FQN());//TBC,vid(v,c):  v.name should be the simple name so that can be followed by m.FQN()s
-	}
-	
-	return cs;
-}
-
-
-
-//TBC c.mult = c.bidirect 
-//Rule 17 modified: parallel synchronize on terminate
-
-operation buffer(c: RC!Connection): Z!ProcessPara{
-	var proc;
-	if(c.bidirect){
-		proc = createParallelProcess(Set{"terminate"},
-							    	 singleBuffer(c.efrom,c.eto, c).name.word.createCallProcess(),
-				   					 singleBuffer(c.eto,c.efrom, c).name.word.createCallProcess());
-				
-	} else{
-		proc = singleBuffer(c.efrom,c.eto, c).name.word.createCallProcess();
-	}
-
-	return proc.createProcessPara("buffer_connct_" + c.FQN(), false);//TBD: c.FQN or controllerDefOfC(c).FQN?
-}
-
-//Rule 17 original: interleave
-//this version not used because need to synchronize on terminate for dealing with exception operation
-/*
-operation buffer(c: RC!Connection): Z!ProcessPara{
-	var proc;
-	if(c.bidirect){
-		proc = Set{singleBuffer(c.efrom,c.eto).name.word.createCallProcess(),
-				   singleBuffer(c.eto,c.efrom).name.word.createCallProcess()}
-				.createInterleaveProcess();
-	} else{
-		proc = singleBuffer(c.efrom,c.eto).name.word.createCallProcess();
-	}
-
-	return proc.createProcessPara("buffer_connct_" + c.FQN(), false);
-}
-*/
-
-
-
-//e.g.,
-/*Buffer0(<v>) = 
-			ctrl_ref1::turn.out?x -> Buffer0(<x>)
-			[]
-			ctrl_ref0::turn.in!v -> Buffer0(<>)
-  Buffer0(<>) = ctrl_ref1::turn.out?x -> Buffer0(<x>)
-
-  within Buffer0(<>)
-*/
-//Rule 18
-//TBC: the naming convention of all the prefixes
-operation singleBuffer(efrom: RC!Event,
-					   eto: RC!Event,
-					   c: RC!Connection): Z!ProcessPara{
-	if(efrom.type != null){
-		return Buffer_empty(efrom, eto, c).createProcessPara("single_buffer_" + efrom.name + "_to_" + eto.name, false);
-	} else{
-		return Buffer_false(c).createProcessPara("single_buffer_" + efrom.name + "_to_" + eto.name, false);
-	}			   
-}
-
-operation Buffer_empty(efrom: RC!Event,
-					   eto: RC!Event,
-					   c: RC!Connection): Z!CircueProcess{
-		
-	var prefix1 = createInputCommunication(efrom.name + "_" + controllerDefOfCon(c).FQN() + "_out", "x__v");  
-	//e.g., ctrl_ref1::turn_out ? x
-	
-	var choice1 = createPrefixingAction(prefix1, 
-										buffer_x_actpara.name.word.createCallAction(Sequence{"x__v".createRefExpr(false, false)})
-										);	//Might 'x' conflict with other'x' used as the name of the RoboChart variable, shall we use 'x__'here? Yes
-										//HOL-CSP does not allow x__, so changed to x__v
-	
-	var choice2 = createPrefixingAction(createSynchCommunication("terminate"), 
-										createSkipAction()
-									   );
-	//choice2: terminate -> SKIP, this is added for dealing with exception operator					   
-	
-	var buffer_empty = createAction2("ExtChoiceAction", 
-									  choice1,
-									  choice2); 
-	
-	//create main action para
-	var buffer_empty_actpara = buffer_empty.createActionPara("singleBuf_empty_" + efrom.name + "_to_" + eto.name);
-	
-	
-	var actionParaSeq = new Sequence<Z!ActionPara>;
-	
-	actionParaSeq.add(buffer_empty_actpara);
-		
-	
-	var prefix3 = createInputCommunication(efrom.name + "_" + controllerDefOfCon(c).FQN() + "_out", "x__v"); 
-	var choice3 = createPrefixingAction(prefix3, 
-										buffer_x_actpara.name.word.createCallAction(Sequence{"x__v".createRefExpr(false, false)})
-									   );
-	var prefix4 = createOutputCommunicationFromString(eto.name + "_" + controllerDefOfCon(c).FQN() + "_in", "v");
-	var choice4 = createPrefixingAction(prefix4, 
-										buffer_empty_actpara.name.word.createCallAction()
-									   );
-	var choice5 = createPrefixingAction(createSynchCommunication("terminate"), 
-										createSkipAction()
-									   );
-	//choice5: terminate -> SKIP, this is added for dealing with exception operator
-	
-	var buffer_x = createAction2("ExtChoiceAction", 
-								  createAction2("ExtChoiceAction", choice3, choice4),
-								  choice5); 
-
-	var buffer_x_param = new Z!ParamAction;
-	buffer_x_param.isParamCommand = true;
-	buffer_x_param.circusAction = buffer_x;
-	buffer_x_param.declList = new Z!ZDeclList;
-	buffer_x_param.declList.decls.add("v".createRefExpr(false, false));
-	//Is parameter v or <v>? v
-	
-
-	var buffer_x_actpara = buffer_x_param.createActionPara("singleBuf_x_" + efrom.name + "_to_" + eto.name);
-	actionParaSeq.add(buffer_x_actpara);
-	
-	var mainActionName = buffer_empty_actpara.name.word;
-	var basicProcess = actionParaSeq.createBasicProcess(mainActionName);
-	
-
-	return basicProcess.createProcessPara("singleBuffer_proc_" + efrom.name + "_to_" + eto.name, true);			   
-					   
-}
-
-
-
-//TO DO
-//return the controllerDef that contains this connection
-operation controllerDefOfCon(c:RC!Connection): RC!ControllerDef{
-
-}
-
-
-//TBC: the naming convention of all the prefixes
-operation Buffer_false(c: RC!Connection): Z!CircueProcess{
-		
-	var prefix1 = createSynchCommunication(efrom.name + "_" + controllerDefOfCon(c).FQN() + "_out");  
-
-	var choice1 = createPrefixingAction(prefix1, 
-										buffer_true_actpara.name.word.createCallAction()
-										);	
-	
-	var choice2 = createPrefixingAction(createSynchCommunication("terminate"), 
-										createSkipAction()
-									   );
-	//choice2: terminate -> SKIP, this is added for dealing with exception operator					   
-	
-	var buffer_false = createAction2("ExtChoiceAction", 
-										    choice1,
-										    choice2); 
-										    
-	//create main action para
-	var buffer_false_actpara = buffer_fasle.createActionPara("singleBuf_false_" + efrom.name + "_to_" + eto.name);
-	
-	
-	var actionParaSeq = new Sequence<Z!ActionPara>;
-	
-	actionParaSeq.add(buffer_false_actpara);
-		
-	
-	var prefix3 = createSynchCommunication(efrom.name + "_" + controllerDefOfCon(c).FQN() + "_out"); 
-	var choice3 = createPrefixingAction(prefix3, 
-										buffer_true_actpara.name.word.createCallAction()
-									   );
-	var prefix4 = createSynchCommunication(eto.name + "_" + controllerDefOfCon(c).FQN() + "_in");
-	var choice4 = createPrefixingAction(prefix4, 
-										buffer_fasle_actpara.name.word.createCallAction()
-									   );
-	var choice5 = createPrefixingAction(createSynchCommunication("terminate"), 
-										createSkipAction()
-									   );
-										
-	var buffer_true = createAction2("ExtChoiceAction", 
-										createAction2("ExtChoiceAction", choice3, choice4),
-										choice5); //choice5: terminate -> SKIP, this is added for dealing with exception operator
-	
-	var buffer_true_actpara = buffer_true.createActionPara("singleBuf_true_" + efrom.name + "_to_" + eto.name);
-	actionParaSeq.add(buffer_true_actpara);
-	
-	var mainActionname = "singleBuf_false_" + efrom.name + "_to_" + eto.name;
-	var basicProcess = actionParaSeq.createBasicProcess(mainActionname);
-	
-	
-	//is this a basic process? although actionParaSeq contains two actionparas
-	return basicProcess.createProcessPara("singleBuffer_proc_" + efrom.name + "_to_" + eto.name, true);			   
-					   
-}
 
 /*******************************************
 //TO DO: HOW TO DECLARE EVENTS OF CTRLS????
@@ -2812,6 +2624,9 @@ operation getsetChannels(stm: RC!StateMachineDef): Set<String>{
    parameters the paragraph is a ParamAction over param_<p> (printed stm_op_<FQN>\<cdot>param_p...), and so is
    varMemory_<FQN>. Before, the paragraph stateful_<FQN> was built and deleted, and the parameters were not bound. */
 operation createOperationDefAsActionPara(op: RC!OperationDef): Z!ActionPara{
+	//the constants of the operation (consts, as for machines and controllers, decision 7); 29 Nov 2026, found with
+	//ChemicalDetector's changeDirection (const lv); before, they were used but not declared
+	declareConstants(op);
 	var mb = machineBody(op);
 	var vm = varMemory(op);
 	var params = opParameters(op);
@@ -3964,6 +3779,11 @@ operation RC!StateMachineDef FQN(): String{
 
 //Fully Qualified Name for ControllerDef
 operation RC!ControllerDef FQN(): String{
+	//Case 0 (decision 5, 28 Nov 2026): the definition is being translated as the controller instance ~cinst of a
+	//module (enterControllerInstance): <instance name>_<module FQN>
+	if(self.~cinst.isDefined()){
+		return ctrlInstFQN(self.~cinst);
+	}
 	//Case 1: the controller is contained in a module
 	for(md in RC!RCModule.all()){
 		if(md.nodes.includes(self)){
@@ -6257,6 +6077,103 @@ operation createFalsePred(): Z!FalsePred{
 }
 //CSP Rule 54
 //to create circus action for each transition
+/* Module level (29 Nov 2026): the first container of e (e itself excluded) that is of the metaclass kind, through
+   eContainer(). Used as the FALLBACK of lookups that search RC!X.all(): RctLoader gives RC2Z the selected file alone,
+   so the definitions in other files that a module reaches through ControllerRef and sref are not among RC!X.all().
+   For the elements of the selected file the lookups find their result as before, so the fallback changes nothing
+   for them. */
+/* Module level (29 Nov 2026, decision 5 of Fang). RctLoader gives RC2Z the contents of the selected file alone (so
+   that RC!X.all() sees only that file); the definitions of other files are reached only through references (cref,
+   sref, opref, rref, imported types). A module reaches its controllers, machines and operations through references
+   into other files (ScrewDetection_module.rct, ChemicalDetector's Module.rct), and many lookups of RC2Z search
+   RC!X.all() (FQN, nc, instController, ...). For a model with a module, the contents of every resource that the
+   model references, transitively, are therefore moved into the model's resource (EMF keeps the references; nothing is
+   copied), after the contents of the selected file, so that RC!X.all() sees them; the package of the generated
+   theory stays that of the selected file (the first one). Models without a module: not called. */
+operation absorbReferencedResources(){
+	var root = RC!RCModule.all().first().eResource();
+	var seen = new Sequence;
+	seen.add(root);
+	var queue = new Sequence;
+	queue.add(root);
+	var others = new Sequence;
+	while(queue.size() > 0){
+		var r = queue.first();
+		queue.removeAt(0);
+		var it = r.getAllContents();
+		while(it.hasNext()){
+			var o = it.next();
+			for(t in o.eCrossReferences()){
+				var tr = t.eResource();
+				if(tr.isDefined() and not seen.includes(tr)){
+					seen.add(tr);
+					queue.add(tr);
+					others.add(tr);
+				}
+			}
+		}
+	}
+	for(r in others){
+		var cs = new Sequence;
+		cs.addAll(r.getContents());
+		root.getContents().addAll(cs);
+	}
+}
+
+/* 29 Nov 2026 (found with ChemicalDetector's Movement): a transition condition with a timed expression (ClockExp:
+   since(C), ...) is ignored, as RoboTool's untimed semantics does (its validator: "A transition condition in <m> uses
+   timed expressions. In the untimed semantics, the whole condition is ignored."), with a warning (timedNotes). Before,
+   RC2Z stopped ("The 'no null' constraint is violated"). Only for a model with a module (modelHasModule); otherwise, and
+   without timed expressions: condition != null, as before. */
+operation RC!Transition hasUntimedCondition(): Boolean{
+	if(self.condition = null){
+		return false;
+	}
+	if(modelHasModule() and hasTimedExpr(self.condition)){
+		var note = "A transition condition of " + self.eContainer().name + " (from " + self.source.name + ") uses timed expressions; it is ignored, as in RoboTool's untimed semantics.";
+		if(not timedNotes().includes(note)){
+			timedNotes().add(note);
+		}
+		return false;
+	}
+	return true;
+}
+
+//the three additions found with the real module models (29 Nov 2026: the expression marker, timed conditions, wait)
+//are gated on a module in the model, as every change of the module level (CONTROLLER_PLAN 9.3)
+@cached
+operation modelHasModule(): Boolean{
+	return RC!RCModule.all().size() > 0;
+}
+
+operation hasTimedExpr(e: Any): Boolean{
+	if(e.isKindOf(RC!ClockExp)){
+		return true;
+	}
+	for(x in e.eAllContents()){
+		if(x.isKindOf(RC!ClockExp)){
+			return true;
+		}
+	}
+	return false;
+}
+
+@cached
+operation timedNotes(): Sequence{
+	return new Sequence;
+}
+
+operation containerOfKind(e: Any, kind: String): Any{
+	var x = e.eContainer();
+	while(x.isDefined()){
+		if(x.eClass().name = kind or x.eClass().getEAllSuperTypes().exists(t | t.name = kind)){
+			return x;
+		}
+		x = x.eContainer();
+	}
+	return null;
+}
+
 operation RC!Transition createTransitionAsCircusAction(): Z!CircusAction{
 	var circusAction;
 	
@@ -6292,7 +6209,7 @@ operation RC!Transition createTransitionAsCircusAction(): Z!CircusAction{
 		circusAction = createAction2("SeqAction", action1, createAction2("SeqAction", action2, action3));
 		
 		
-		if(self.condition != null){
+		if(self.hasUntimedCondition()){
 			
 			("line 2419,  self.condition.eContainer() = " + self.condition.eContainer()).println(); 
 			("line 2419,  self.condition = " + self.condition).println();
@@ -6317,7 +6234,7 @@ operation RC!Transition createTransitionAsCircusAction(): Z!CircusAction{
 		
 		circusAction = createAction2("SeqAction", action1, action2);
 		
-		if(self.condition != null){
+		if(self.hasUntimedCondition()){
 			var pred = self.condition.createExpr().createMemPredEquality();
 			
 			circusAction = createGuardedAction(pred, circusAction);
@@ -6371,7 +6288,7 @@ operation RC!Transition createTransitionAsCircusAction4TransCore(): Z!CircusActi
 		circusAction = createAction2("SeqAction", action1, createAction2("SeqAction", action2, action3));
 		
 		
-		if(self.condition != null){
+		if(self.hasUntimedCondition()){
 			
 			("line 2419,  self.condition.eContainer() = " + self.condition.eContainer()).println(); 
 			("line 2419,  self.condition = " + self.condition).println();
@@ -6396,7 +6313,7 @@ operation RC!Transition createTransitionAsCircusAction4TransCore(): Z!CircusActi
 				
 		circusAction = createAction2("SeqAction", action1, action2);
 		
-		if(self.condition != null){
+		if(self.hasUntimedCondition()){
 			var pred = self.condition.createExpr().createMemPredEquality();
 			
 			circusAction = createGuardedAction(pred, circusAction);
@@ -7676,6 +7593,12 @@ operation RC!Statement createStmtAsAction(): Z!CircusAction{
 	} else
 	if(self.instanceOf(RC!SeqStatement)){
 		return self.createSeqStmtAsAction();
+	}
+	//29 Nov 2026 (found with ChemicalDetector's Movement): wait(t) is Skip, as RoboTool's untimed CSP-M (in Movement:
+	//"...CALL__changeDirection(...));SKIP ;"). Before, no action was made (GENERATOR_ERROR_missing_action marker).
+	//Only for a model with a module (modelHasModule), as all changes of the module level.
+	if(self.instanceOf(RC!Wait) and modelHasModule()){
+		return createSkipAction();
 	} else
 	{}
 }
@@ -9121,6 +9044,17 @@ operation RC!Expression createExpr():Z!Expr{
 			return self.createApplExprforSeqMemberGeneral();
 		}
 		("createExpr: cannot determine the type indexed by " + self + ", value = " + self.value).println();
+	}
+	//29 Nov 2026 (found with the real module models): an expression of a kind that is not translated (a set
+	//comprehension SetComp, a set extension, a clock expression, ...) is the marker
+	//GENERATOR_ERROR_expression_<kind> (generatorErrors.eol), as unsupported types (KK): the generation goes on and
+	//Isabelle stops at the marker. Before, createExpr returned nothing and RC2Z stopped with "The 'no null'
+	//constraint is violated" far from the cause (ScrewDetection_module: a SetComp argument of filter). A model whose
+	//expressions are all translated never reaches this line.
+	//Only for a model with a module (modelHasModule): elsewhere "nothing" is still the signal of an untranslated
+	//expression (CC uses it for the preconditions: GENERATOR_ERROR_untranslated_precondition_<f>, c9b).
+	if(not self.isTypeOf(RC!ArrayExp) and modelHasModule()){
+		return generatorErrorMarker("expression", self.eClass().name).createRefExpr(false,false);
 	}
 	//TO DO
 /*	if(self.isTypeOf(RC!IfExpression)  or 

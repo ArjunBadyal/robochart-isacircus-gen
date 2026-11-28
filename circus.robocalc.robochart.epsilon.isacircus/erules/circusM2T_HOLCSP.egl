@@ -634,6 +634,12 @@ operation parseActionOrMarker(a: Any, owner: Any): String{
 
 
 [%operation Z!CallAction parseCallAction(): String{
+	//a call of a defined operation with arguments (Rule 67, CONTROLLER_PLAN 9.2) is parenthesised: in a transition
+	//action it is the last argument of assume (assume True (Trans\<cdot>n__id) (stm_op_X\<cdot>w)), and without the
+	//parentheses Isabelle reads (assume True (...) stm_op_X)\<cdot>w (29 Nov 2026, found with mod_op). Other calls unchanged.
+	if(self.exprList.isDefined() and self.name.word.startsWith("stm_op_")){
+		return  "(" + self.name.word + "\\<cdot>" + self.exprList.parseZExprList() + ")";
+	}
 	if(self.exprList.isDefined()){
 		return  self.name.word + "\\<cdot>" + self.exprList.parseZExprList() ;
 	} else {

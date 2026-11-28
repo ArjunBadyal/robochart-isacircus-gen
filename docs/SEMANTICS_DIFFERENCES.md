@@ -690,35 +690,46 @@ implemented (test models mod1, mod_term, mod_op).
   controllers.
 - CSP-M: `set_v!init ->` for every platform variable with an initial value, in front of composeControllers (66-75),
   so the module memory forwards the initial value to the controllers' copies (the module counterpart of entry 25).
-- This generator (planned): as the CSP-M.
+  Observed (mod1, 29 Nov 2026): `set_pv!1 -> (c::D__ ...) [| {|set_pv|} U {|c::set_EXT_pv|} |] Memory(id__, 1)`; the
+  module memory, the controller memory and the machine's copy also start with 1; `set_pv.1` is the first visible
+  event.
+- This generator (29 Nov 2026, CONTROLLER_PLAN 9.3): as the CSP-M (`set_v!init ->` before composeControllers, in the
+  order of the variables, for the variables with an initial value). Checked with FDR on mod1: the first version
+  without it differed (M starts with `set_pv.1`), the second agrees.
 - Kind: difference in meaning (what a controller reads before the first write). Status: decided, to ask Alvaro.
 
 ### 30. (M2) Unconnected events of a controller are hidden
 
 - Manual: Rule 15 (`renamingController`) and Rule 16 do not hide unconnected events.
 - CSP-M: `RenamingControllerChanset` (454-474) hides the events of a controller that are not connected.
-- This generator (planned): as the CSP-M; the same as entry 23 one level down.
+- This generator (29 Nov 2026): as the CSP-M; the same as entry 23 one level down (renamingController_<c>). Checked
+  with FDR on mod_term (`spare`).
 - Kind: difference in meaning (visible events). Status: decided, to ask Alvaro.
 
 ### 31. (M3) Connection events between controllers are hidden
 
 - Manual: Rule 14 (`composeControllers`) does not hide them.
 - CSP-M: hidden after composeControllers (`\ diff(intersection,{|terminate|})`, 251-284).
-- This generator (planned): as the CSP-M.
+- This generator (29 Nov 2026): as the CSP-M (composeControllers_<m>). Checked with FDR on mod_term (`sig`).
 - Kind: difference in meaning (visible events). Status: decided, to ask Alvaro.
 
 ### 32. (M4) The second direction of a bidirectional asynchronous connection
 
 - Manual: Rule 17 (`buffer`) uses `c.mult` for the second direction.
 - CSP-M: `c.bidirec` (buffers 300-339).
-- This generator (planned): as the CSP-M.
+- This generator (29 Nov 2026): as the CSP-M (`c.bidirec`; before, RC2Z read `c.bidirect`, not a feature of the
+  metamodel). Not tested: no test model has a bidirectional connection.
 - Kind: naming of an event (no difference in behaviour expected). Status: decided, to ask Alvaro.
 
 ### 33. (M5) get_v of the platform variables is hidden
 
 - Manual: Rule 1 does not hide `get_v`.
 - CSP-M: `get_v` of every platform variable hidden (and `set_v` unless the assignments are visible), 94-108.
-- This generator (planned): as the CSP-M.
+  Observed in the CSP-M that the generator jar writes by default (mod1, 29 Nov 2026): `set_pv` is VISIBLE at the
+  module level (the module hides only `c::set_EXT_pv`), and `get_pv` does not occur there (the machines hide their
+  reads). So with the default settings the assignments are visible.
+- This generator (29 Nov 2026): as that CSP-M: `set_v` visible, the copies `set_EXT_v_<c>` hidden; checked with FDR
+  on mod1.
 - Kind: visible events; harmless (no process outside the module performs `get_v`). Status: decided, to ask Alvaro.
 
 ## 34. Parameters of an operation definition (28 Nov 2026)
@@ -774,3 +785,18 @@ implemented (test models mod1, mod_term, mod_op).
   Isabelle with the HOL-CSP generator only.
 - Rule: test models for FDR comparisons do not use `in` or `out` as event names (CONTROLLER_PLAN 9.4).
 - Kind: defect of RoboTool's CSP-M generator (names). Status: issue drafted (CONTROLLER_PLAN 9.5), Fang files it.
+
+## 36. Timed features in the untimed semantics (29 Nov 2026)
+
+- Manual: Chapter 4 (untimed semantics) does not cover clocks, `since`, `wait` and clock resets; Chapter 5 and the
+  timed semantics do.
+- RoboTool: its validator warns "A transition condition in <m> uses timed expressions. In the untimed semantics, the
+  whole condition is ignored."; its untimed CSP-M translates `wait(t)` as `SKIP` (ChemicalDetector's Movement:
+  `...CALL__changeDirection(...));SKIP ;`).
+- This generator (29 Nov 2026, found with ChemicalDetector's module; CONTROLLER_PLAN 9.3): the same. A transition
+  condition with a timed expression (`ClockExp`) is ignored, with a GENERATOR WARNING; `wait(t)` is `Skip`. Clock
+  resets (`#T`) produce nothing (as before). Before, RC2Z stopped ("The 'no null' constraint is violated") or left
+  the action out (GENERATOR_ERROR_missing_action).
+- Kind: as RoboTool (an abstraction of timed models in the untimed semantics). Gated: only for a model with a
+  module (as every change of the module level); a machine alone or a controller with timed features is unchanged
+  (RC2Z still stops there). Whether to extend it to them is Fang's decision.
