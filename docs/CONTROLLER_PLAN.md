@@ -950,6 +950,38 @@ the open question of SEMANTICS_DIFFERENCES 22 concerns only the inside of a cont
 Test models: new mod1, mod_term, mod_op; existing `dti/enriched/ScrewDetection_module.rct` and ChemicalDetector's
 module. Effort estimated at stage A: 8-10 days (to be estimated again after the check above).
 
+CHECK IN THE CODE (28 Nov 2026, read only; RC2Z.eol of controller-layer ee15833). The step 5 exception of Rule 1
+(lines 1320 and 1323, commented out) is option 2, intended, not counted.
+
+| Rule | Line(s) | Text | Real error? | Fix |
+|---|---|---|---|---|
+| 1 | 1264, 1266 | `var bufferSet;` then `bufferSet.add(...)` | YES, with an asynchronous connection: `bufferSet` is undefined, `add` fails at run time | `var bufferSet = new Set;` |
+| 1 | 1304-1306 | `proc = createParallelProcess(evasyncs.` / `proc1,` / `proc2);` | YES: a full stop for a comma, read as `evasyncs.proc1` (a property of the set, undefined), and two arguments instead of three | `createParallelProcess(evasyncs, proc1, proc2)` |
+| 1 | 1293-1295 | `memoryChannels.add("terminate");` then `createParallelProcess(memoryChannels(m), ...)` | YES: the set with `terminate` is not used, the function is called again (without it), so the memory and the controllers do not synchronise on `terminate` (needed by option 2) | pass the variable |
+| 1 | 1326 | `proc.createProcessPara("RCModule_" + m.FQN(), false);` without `return` | minor (declared `: Z!ProcessPara`; the caller ignores the result) | `return` |
+| 12 | 1711, 1714, 1718 | `"set_Ext_" + v.name + "_" + rcontrollers_v.at(i).FQN()` | YES: the spelling is the manual's (Rules 12 and 19 write `set_Ext_`), but every other part of the generator writes `set_EXT_` (machine and controller channels, memoryChannels line 1515); no `set_Ext_..._<c>` is declared, and the controller's channel `set_EXT_v` is not renamed to it (Rule 15 has no such pair) | `set_EXT_v_<controller instance>` for the module memory's write, declared, and the pair `set_EXT_v` -> `set_EXT_v_<c>` in Rule 15 (decision 5 naming) |
+| 12 | 1764, 1767 | the recursion `("modMemory_"+ m.FQN()).createCallAction(...)` | YES: the paragraph is named `modMemory_action_<FQN>` (line 1823); `modMemory_<FQN>` is the ProcessPara | call `modMemory_action_<FQN>` (in the plan: the module as action paragraphs of one BasicProcess) |
+| 12 | 1296 (Rule 1) with 1667 | `modMemory(m).name.word.createCallProcess()` without arguments | YES: the memory is a ParamAction over the variables, called without the initial values (`varvalues` of the manual; M1, SEMANTICS_DIFFERENCES 29: the CSP-M forwards them) | call with the initial values |
+| 14 | 1907 | `connevts.add("teminate");` | YES: a typo; `teminate` is no channel, the controllers do not synchronise on `terminate` | `"terminate"` |
+| 15 | 1955, 1956, 1960, 1961 | `con.eto.name +"\\<cdot>in"`, `con.efrom.name +"\\<cdot>out"`, ... | YES: the old syntax `e\<cdot>in`; the event channels are `e_in`, `e_out` (since the controller layer); no such channel exists | `e_in`/`e_out`, with the instance names of decision 5 |
+| 15 | 1939, 1946 | `RC!RoboticPlatformDef.all().includes(con.to)` | part of decision 5: a platform reference (`RoboticPlatformRef`) is not recognised | follow `.ref` |
+| 15 | 1979 | `createControllerAsProcessPara(c)` for each controller | part of decision 5: a `ControllerRef` has no definition here (ScrewDetection_module stops earlier, RC2Z 5487, `nc(t)` undefined for the transitions of a machine reached through a reference) | follow `.ref`, nested instance context |
+| 17 | 2019 (and 2036 in the commented-out original) | `if(c.bidirect)` | YES: the metamodel's attribute is `bidirec` (Connection: from, to, efrom, eto, async, bidirec); `bidirect` fails at run time | `c.bidirec` (as the CSP-M, M4) |
+| 18 | 2141-2143 | `operation controllerDefOfCon(c) { }` (TO DO) | YES: returns nothing; every buffer name `... + controllerDefOfCon(c).FQN() + ...` fails | compute the names from the connection's nodes (instance names) |
+| 18 | 2079, 2103 (declared 2126); 2152, 2175 (declared 2189); 2165, 2179 | `buffer_x_actpara`, `buffer_true_actpara` used before they are declared; `buffer_fasle`, `buffer_fasle_actpara` (typos, never declared); `efrom`, `eto` not parameters of `Buffer_false(c)` | YES | rewrite Rule 18 (two paragraphs per buffer, the names in order) |
+| 18 | 2073, 2147 | return type `Z!CircueProcess` | YES (typo; EOL checks the declared type when the operation returns) | `Z!CircusProcess` |
+| 18 | 2122 | `buffer_x_param.declList.decls.add("v".createRefExpr(false, false))` | YES: a RefExpr, not a VarDecl, as the parameter of `Buffer(<v>)` | a VarDecl with the type of the event |
+
+Observed (GenAll, 28 Nov 2026, ScrewDetection_module.rct): RC2Z stops with "Called method 'FQN' on undefined object"
+at line 5487 (`tevent_str`, `nc(t)`), before any module rule prints; no module model has been generated so far.
+
+New estimate: the defects above are in code that the plan rewrites anyway (Rules 1, 12, 14, 15, 17, 18 as action
+paragraphs of one BasicProcess, the names of decision 5). Rule 18 and Rule 12 are essentially new; Rules 1, 14, 15
+need the fixes and the new names. Estimate: 7-9 days (stage A: 8-10), of which about 3 for decision 5 (nested
+instance context, ControllerRef and RoboticPlatformRef followed, instance names), 2-3 for Rules 1, 12-18, 1 for the
+HOL-CSP template (the module paragraphs; checking only one locale), 2 for the test models mod1, mod_term, mod_op,
+GenAll, Isabelle and the FDR comparisons with thy2csp (including the A/B check of the termination).
+
 ### 9.4 Rules for every step
 
 Gate every change on "the model has an operation" or "the model has a module". `circusM2T.egl` is not changed:
@@ -960,6 +992,16 @@ Each step is verified by:
 - GenAll;
 - loading the HOL-CSP and Trans-core theories in Isabelle (one locale `trans_core_action` only);
 - the FDR comparisons of 9.1 point 5.
+
+Rules for the FDR comparisons (Fang, 28 Nov 2026):
+- Test models for FDR comparisons with RoboTool's CSP-M do not use `in` or `out` as event names (RoboTool's CSP-M
+  does not type-check with an event `out`; `in` is a keyword; SEMANTICS_DIFFERENCES 35).
+- Before RoboTool's CSP-M is generated with the generator jar on the command line, the model is checked with
+  RoboTool's validator (AG-dev `robochart-models/controller-fdr/validate-rct/`: syntax, linking, RoboChartValidator).
+  RoboTool refuses to generate for a model with errors; the command line must not bypass that. Checked 28 Nov 2026:
+  all models of the FDR comparisons so far are valid (`validate-rct/README.md`).
+- The transcription is done by `thy2csp.py` (AG-dev `controller-fdr/thy2csp/`; review material in `REVIEW.md`
+  there: rules, coverage, a side-by-side listing, mutation tests, limitations).
 
 What the existing IsaCircus plugin will see, to be listed for Arjun:
 - `CALL__` replaced;
@@ -976,4 +1018,55 @@ Known limitations carried into the release (stage A, 1a):
 - an assumption followed by a sequential composition needs the manual edits E1/G3/G4;
 - SEMANTICS_DIFFERENCES 22 and 23 open, 25 to be filed as a GitHub issue;
 - the IsaCircus controller has never been loaded.
+
+### 9.5 To do (recorded 28 Nov 2026)
+
+1. RoboTool issue (draft below; Fang files it): RoboTool's CSP-M with an event named `out`.
+2. The generator should behave as RoboTool: refuse to generate for a model with validation errors (today neither the
+   plugin nor GenAll runs the validator; only unresolved references stop it: RctLoader 134-136, the handler
+   CompileToIsaCircusHandler 192-200; checked 28 Nov 2026: GenAll generates `HOLCSP_t_t.thy` for a machine with two
+   initial junctions, which the validator rejects), and check the model's names against the reserved names of the
+   generator (share, terminate, aviol, gviol, SSTOP, assume, guar, the generated channel and paragraph names) and the
+   keywords of HOL-CSP and Isabelle (not checked today; since NN only the generator's own bound variables are
+   protected: x__a, y__a, n__id, value__v, b__a, Q__a, P__a; field and constructor names are quoted).
+3. Step 4 (before the merge): add ChemicalDetector's MicroController to the regression
+   (`RoboChart2Circus_development_repo/ChemicalDetector-autonomous8_GA_corrected/MicroController.rct`, the project of
+   the ITP GasAnalysis configuration itp_gas_a8; `opref op_ref0 = changeDirection`): GenAll, loads, and an FDR
+   comparison if its CSP-M type-checks.
+
+Draft of the RoboTool issue (English):
+
+    Title: CSP generator: an event named `out` hides the constructor `out` of InOut (the CSP-M does not type-check)
+
+    RoboChart accepts an event named `out`: the model below passes the validator, and RoboTool generates its CSP-M.
+    FDR cannot load that CSP-M: inside the generated modules the channel `out` hides the constructor `out` of the
+    datatype InOut (robochart_defs.csp), so `e.out` becomes `e.<channel out>`.
+
+    Minimal model:
+
+        stm S {
+            event go
+            event out
+            initial i0
+            state s0 { }
+            transition t0 { from i0 to s0 }
+            transition t1 { from s0 to s0 trigger go action out }
+        }
+
+    FDR 4.2.7 on the top-level file csp-gen/ev_out.csp (CSP generator 3.1.0.202608041330, RoboTool 1.3):
+
+        defs/ev_out.csp:208:134-141:
+            Couldn't match expected type InOut=>Event with actual type InOut
+            ...
+            In the expression: ev_out::S::out.ev_out::S::out
+
+    The same happens with `event out : int` (`e.out!x`), e.g. in a machine inside a controller. `in` is a keyword of
+    RoboChart; written `^in` it passes the validator, and the CSP-M then contains `^in` literally ("Unexpected token
+    ^").
+
+    Suggested fix (preferred): the CSP generator qualifies or renames the channels of events so that they cannot
+    clash with the names of the CSP-M library (in, out of InOut, and the other names of core_defs.csp and
+    robochart_defs.csp), for example by a prefix or suffix, or by writing the library constructors fully qualified.
+    Alternative: the RoboChart validator reports a warning or an error for event (and other) names that clash with
+    the library, such as out, and for the escaped keyword ^in.
 

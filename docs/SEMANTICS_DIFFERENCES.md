@@ -736,8 +736,9 @@ implemented (test models mod1, mod_term, mod_op).
   (entry 2: `setL_k`, `setR_k` in c7); RoboTool's CSP-M has no channel for it there (y only). Nothing writes k, so
   this changes nothing (the FDR check below includes c7).
 - Kind: form. After the `get_`/`set_` channels are hidden the two agree, as long as the operation does not assign to
-  its parameter (not tested: whether RoboChart's validator allows such an assignment; with it, the generator's form
-  would let the operation change its copy of the argument).
+  its parameter. RoboTool's validator FORBIDS such an assignment ("It is not possible to assign to a parameter",
+  checked 28 Nov 2026 with `robochart-models/operation-tests/op_param_assign.rct` of AG-dev), so the difference
+  cannot occur.
 - Checked with FDR (28 Nov 2026, AG-dev `robochart-models/controller-fdr/operations/`): ctl_op (Inc(k), Twice(k)) and
   c7 (Op(k)), the generated controller against RoboTool's, `[T=`, `[F=`, `[FD=` in both directions: pass; a mutant
   whose memory of k starts with 0 fails, as predicted.
@@ -745,10 +746,31 @@ implemented (test models mod1, mod_term, mod_op).
 
 ## 35. RoboTool's CSP-M: an event named out (28 Nov 2026)
 
-- Found while writing the test model ctl_op: with an event named `out` (the controller's and the machine's event
-  `out : int`), the CSP-M that RoboTool's generator (3.1.0.202608041330, standalone entry point) writes does not
-  type-check in FDR 4.2.7: inside the modules `out` is the event, not the constructor `out` of `InOut`
-  (`ctl_op::C::OP_Reset::done.ctl_op::C::out`: "Couldn't match expected type InOut=>Int=>Event with actual type
-  InOut"). Presumably the same for an event named `in`. The HOL-CSP generator is not affected (`out_in`, `out_out`).
-- Kind: defect of RoboTool's CSP-M generator (names). Status: to be reported (with entry 25); the test model uses
-  `res`.
+- What happens: RoboTool's validator ACCEPTS a model with an event named `out`, RoboTool's CSP generator GENERATES
+  its CSP-M, and FDR's type checker REJECTS that CSP-M. Inside the CSP-M modules the model's channel `out` hides the
+  constructor `out` of the library's datatype `InOut`, so `e.out` becomes `e.<the channel out>`.
+- Evidence:
+  - c8_exit_input.rct (`event out : int`), confirmed by Fang in RoboTool (28 Nov 2026): validation passes, the CSP-M
+    is generated from the menu, and `refines` on the top-level file `csp-gen/composite_c8.csp` reports type errors in
+    `defs/composite_c8.csp` lines 325, 341, 391 and 407, at `composite_c8::C8::out.composite_c8::C8::out!x`. (Loading
+    a file of `defs/` alone first reports "not in scope"; that is a different matter.)
+  - ctl_op (first version, event `out : int`), CSP-M from the generator jar (standalone entry point): `Couldn't match
+    expected type InOut=>Int=>Event with actual type InOut ... In the expression:
+    ctl_op::C::OP_Reset::done.ctl_op::C::out`.
+  - Minimal model `robochart-models/regression-tests/inout_names/ev_out.rct` (AG-dev; a machine with `event go`,
+    `event out` and `transition t1 { from s0 to s0 trigger go action out }`), 28 Nov 2026: valid by RoboTool's
+    validator (`controller-fdr/validate-rct/`), CSP-M from the generator jar 3.1.0.202608041330, FDR 4.2.7 on the
+    top-level file: `defs/ev_out.csp:208:134-141: Couldn't match expected type InOut=>Event with actual type InOut
+    ... In the expression: ev_out::S::out.ev_out::S::out`.
+- An event named `in`: cannot occur. `in` is a keyword of RoboChart; `event in` does not parse ("no viable
+  alternative at input 'in'", `inout_names/ev_in.rct`). Written with Xtext's escape, `event ^in`
+  (`inout_names/ev_in_esc.rct`), the model is valid, but RoboTool's CSP-M then contains `^in` literally (`channel
+  ^in__: NIDS.InOut`), and FDR stops: `defs/ev_in_esc.csp:44:10-11: Unexpected token ^`.
+- The HOL-CSP generator is not affected (`out_in`, `out_out`).
+- Models in AG-dev with an event named `out`: composite-tests c2_entry_exit, c6_nested, c8_exit_input; regression-tests
+  mm_enums, ll_records. Checked 28 Nov 2026 in all documents and reports of AG-dev, this repository and claude-context:
+  no "checked with FDR" result was obtained on RoboTool's CSP-M of any of them. The CSP-M of c1-c6 was read only
+  (composite-states research, "scheme checked by reading"); c8, mm_enums and ll_records were generated and loaded in
+  Isabelle with the HOL-CSP generator only.
+- Rule: test models for FDR comparisons do not use `in` or `out` as event names (CONTROLLER_PLAN 9.4).
+- Kind: defect of RoboTool's CSP-M generator (names). Status: issue drafted (CONTROLLER_PLAN 9.5), Fang files it.
