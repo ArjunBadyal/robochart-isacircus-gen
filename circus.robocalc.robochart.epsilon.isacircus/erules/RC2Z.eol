@@ -216,6 +216,51 @@ vector and matrix types. The exit-action check of composite states (exitTriggerC
 removed (entry above). Changes the output of every model (names n__id, value__v, x__a, y__a, b__a, Q__a, P__a),
 and of models with records, enumerations with parameters, uninitialised variables of enumeration, record or
 string type, and indexed or field assignments.
+
+25-26 Nov 2026, branch controller-layer (Fang), commit 5dcd368
+Controller layer, CONTROLLER_PLAN steps 1 and 2 and decisions 1-8 of Fang (25 Nov 2026; docs/CONTROLLER_PLAN.md
+Sections 7 and 8, docs/SEMANTICS_DIFFERENCES.md entries 20-26). replaceRef no longer copies referenced state
+machines: each instance follows .ref, its names come from the instance (enterInstance, leaveInstance, ~inst,
+~baseName). Rule 19 rewritten: the machines' copies set_EXT_v_<m> are synchronised with the controller memory and
+hidden, the controller's own set_EXT_v is not hidden (entry 24), constants are consts, not memory parameters
+(entry 21), termination by option 2 (the memory offers terminate -> Skip, no exception; entry 26). Rule 22
+renamingMachine, variant (ii): each machine paragraph as for a machine alone, connections and set_EXT_v renamed at
+the composition, unconnected events hidden (entry 23). Rule 21: internal connections synchronised and hidden.
+Rule 20 ctrlMemory: variables matched by name, the forwarding in the order of the CSP-M, a terminate branch, no
+constants (entries 22, 25). sharedMemory_<v> declared once. Operations of a controller: a warning (decision 8),
+replaced by the operations entry below. Changes the output of every model with a controller; machines alone
+unchanged.
+
+26 Nov 2026, branch required-write-composite (Fang), commit 04cfbd2; released 26 Nov 2026 (main e0dfbfa)
+Generator issue OO (docs/SEMANTICS_DIFFERENCES.md entry 27): createchanParaNC declares setL_x and setR_x of a
+required variable x when the machine has a composite state; the write synchronisation of Behaviour (Rule 60) uses
+them since EE ("Extra variables on rhs"). Merged into controller-layer (fdd0bdf). Output of machines without a
+composite state or without required variables unchanged.
+
+26 Nov 2026, branch stm-shell-share (Fang), commit 35b8fae; released 26 Nov 2026 (main 2c69c90)
+Generator issue PP, first part (docs/SEMANTICS_DIFFERENCES.md entry 28): Rule 25, the machine synchronises with Skip
+on {share}, as RoboTool's CSP-M, not on range set_EXT_v, which blocked every external write of a required variable
+(since 9faa957, 9 Oct 2026). Merged into controller-layer (2edbace). Changes the output of machines with required
+variables.
+
+27 Nov 2026, branch stm-shell-share-all (Fang), commit cdeb972; released 27 Nov 2026 (main 2b3ce47)
+Generator issue PP, second part (docs/SEMANTICS_DIFFERENCES.md entry 28): Rule 25, every machine synchronises with
+Skip on {share}, also without required variables (before, the empty set shared_variable_events_in_stmbd_<m> left
+share unblocked and hid a deadlock of the machine). Merged into controller-layer (43fbd2c). Changes the output of
+machines without required variables.
+
+28 Nov 2026, branch controller-layer (Fang), commit d6f29ae
+Operations O1-O3 (generator issue R; docs/CONTROLLER_PLAN.md Section 9.2, docs/SEMANTICS_DIFFERENCES.md entries 34,
+35; Rules 19, 27, 67). nops from c.lOperations (an OperationRef followed by .ref), each definition once as
+stm_op_<FQN>, a called operation before its caller; the parameters of an operation are local variables whose
+memory starts with the argument (decision 3); Rule 67 prints stm_op_<FQN>.args, or <op>Call -> Skip with the
+arguments for an undefined operation; <op>Call declared only for undefined operations, an n-ary product for three
+or more parameters; the paragraphs <op>Call of createCallOpActionPara no longer made. Output of models without
+operations unchanged (46 regression models against 589f23b).
+
+28 Nov 2026, branch controller-layer (Fang)
+Change record completed from 25 Nov 2026 (the five entries above; comments only, the output unchanged). From now
+on, every commit that changes an EOL file adds its entry here.
 ******************************/
 
 
