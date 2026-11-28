@@ -720,3 +720,35 @@ implemented (test models mod1, mod_term, mod_op).
 - CSP-M: `get_v` of every platform variable hidden (and `set_v` unless the assignments are visible), 94-108.
 - This generator (planned): as the CSP-M.
 - Kind: visible events; harmless (no process outside the module performs `get_v`). Status: decided, to ask Alvaro.
+
+## 34. Parameters of an operation definition (28 Nov 2026)
+
+- Manual: Chapter 4 Rule 19: `nproc(op)({x: op.parameters @ x.name}) = [[opdef]]_STM^nops`, a process with the
+  parameters as process parameters; the body reads them directly.
+- CSP-M: the same (`OP_<op>::O__(id__, param_k)`; `set_y!param_k`, `(y==param_k)`); no channels and no memory for a
+  parameter.
+- This generator (CONTROLLER_PLAN 9.2, decision 3 of Fang, 28 Nov 2026): a parameter is a local variable of the
+  operation (a Parameter is a Variable in the metamodel), with `get_`/`set_` channels and a memory; the memory starts
+  with the argument: `stm_op_<FQN>\<cdot>param_k = ((machineBody_<FQN> [| getset U {terminate} |]
+  varMemory_<FQN>\<cdot>param_k) \ getset) \ {terminate}`, `varMemory_<FQN>\<cdot>param_k = ... Memory_k_<FQN>\<cdot>param_k`.
+  Every read of the parameter is a read of the memory, as for any other variable (RC2Z `opParameters`).
+  So a parameter is also among the variables of the write synchronisation of a composite state of the operation
+  (entry 2: `setL_k`, `setR_k` in c7); RoboTool's CSP-M has no channel for it there (y only). Nothing writes k, so
+  this changes nothing (the FDR check below includes c7).
+- Kind: form. After the `get_`/`set_` channels are hidden the two agree, as long as the operation does not assign to
+  its parameter (not tested: whether RoboChart's validator allows such an assignment; with it, the generator's form
+  would let the operation change its copy of the argument).
+- Checked with FDR (28 Nov 2026, AG-dev `robochart-models/controller-fdr/operations/`): ctl_op (Inc(k), Twice(k)) and
+  c7 (Op(k)), the generated controller against RoboTool's, `[T=`, `[F=`, `[FD=` in both directions: pass; a mutant
+  whose memory of k starts with 0 fails, as predicted.
+- Status: DECIDED (Fang, 28 Nov 2026).
+
+## 35. RoboTool's CSP-M: an event named out (28 Nov 2026)
+
+- Found while writing the test model ctl_op: with an event named `out` (the controller's and the machine's event
+  `out : int`), the CSP-M that RoboTool's generator (3.1.0.202608041330, standalone entry point) writes does not
+  type-check in FDR 4.2.7: inside the modules `out` is the event, not the constructor `out` of `InOut`
+  (`ctl_op::C::OP_Reset::done.ctl_op::C::out`: "Couldn't match expected type InOut=>Int=>Event with actual type
+  InOut"). Presumably the same for an event named `in`. The HOL-CSP generator is not affected (`out_in`, `out_out`).
+- Kind: defect of RoboTool's CSP-M generator (names). Status: to be reported (with entry 25); the test model uses
+  `res`.

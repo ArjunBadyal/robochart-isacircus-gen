@@ -256,12 +256,26 @@ for(procpara in procparas.select(pp|pp.circusProcess.instanceOf(Z!BasicProcess))
 		}
 	}
 }
+//Operations (CONTROLLER_PLAN 9.2, 28 Nov 2026): the paragraphs of an operation definition (those whose name ends
+//with _<FQN of the operation>: Trans, the nodes, composeNodes, ncCoreBehaviour, ncBehaviour, machineBody, the
+//memories, stm_op_<FQN>) are printed as one group, by the code below, before the paragraphs of the machines that
+//call it; the groups follow the order of the paragraphs stm_op_<FQN>, which RC2Z creates a called operation before
+//its caller. Before, all Trans paragraphs came first and all nodes next, so a node calling stm_op_<FQN> came before
+//it. A paragraph belongs to the operation with the longest FQN that ends its name (opOwner). Without operations
+//there is one group with all paragraphs, printed as before.
+var opFQNs = actparas.select(ap|ap.name.word.startsWith("stm_op_")).collect(ap|ap.name.word.substring(7));
+var opFQNsByLen = opFQNs.sortBy(f | 0 - f.length());
+var groups = new Sequence;
+for(f in opFQNs){
+	groups.add(Sequence{f, actparas.select(ap|ap.name.word.opOwner(opFQNsByLen) = f)});
+}
+groups.add(Sequence{"", actparas.select(ap|ap.name.word.opOwner(opFQNsByLen) = "")});
 if(actparas.size()>0){%]
 
 locale actions 
 begin
 [*Trans*]
-[%for(actpara in actparas.select(ap|ap.name.word.startsWith("Trans_"))){%]
+[%for(grp in groups){ var grpOp = grp.at(0); var gparas = grp.at(1);%][%for(actpara in gparas.select(ap|ap.name.word.startsWith("Trans_"))){%]
 fixrec [%= actpara.name.word%] :: "[%=actpara.paramType()%] \<rightarrow> chan_event process"
 where
 [simp del] :\<open>[%= actpara.name.word%]\<cdot>n__id = 
@@ -287,7 +301,7 @@ for(freepara in freeparas){
 		containerOrder.add(ft.name.word.substring(5));
 	}
 }
-var containersInnermostFirst = containerOrder.sortBy(c | 0 - c.containerDepth(nidsMap));
+var containersInnermostFirst = containerOrder.select(c | c.opOwnerContainer(opFQNsByLen) = grpOp).sortBy(c | 0 - c.containerDepth(nidsMap));
 //the paragraphs of the inner levels, printed after the nodes of their container
 var innerParaNames = new Set;
 for(c in containerOrder.select(c | c.containerDepth(nidsMap) > 0)){
@@ -303,14 +317,14 @@ for(c in containerOrder.select(c | c.containerDepth(nidsMap) > 0)){
 	//16 Nov 2026: a warning of RC2Z about this composite state (generatorNote of Behaviour_<state>,
 	//generatorErrors.eol), printed as a comment before its paragraphs. No RC2Z rule sets it since the
 	//exit-action check was removed (23 Nov 2026); kept for warnings about composite states.
-	for(np in actparas.select(ap|ap.name.word = "Behaviour_" + nd)){
+	for(np in gparas.select(ap|ap.name.word = "Behaviour_" + nd)){
 		out.print(generatorNoteComment(np));
 	}
 	//composite state: RunEntered, During and Behaviour are not recursive with the frame of the node; they are
 	//printed before it, each on its own, so that fixrec has no continuity obligation for the hiding, the
 	//renamings and the parallel composition of Behaviour
 	for(kind in Sequence{"RunEntered_", "During_", "Behaviour_"}){
-		for(actpara in actparas.select(ap|ap.name.word = kind + nd)){%]
+		for(actpara in gparas.select(ap|ap.name.word = kind + nd)){%]
 
 fixrec [%= actpara.name.word%] :: "chan_event process"
 where 
@@ -320,11 +334,11 @@ where
 	}
 }%]
 fixrec
-	[%for(actpara_nd in actparas.select(ap|ap.name.word.isParaOfNode(nd) and not ap.name.word.isCompositePart(nd, nidsMap))){%]
+	[%for(actpara_nd in gparas.select(ap|ap.name.word.isParaOfNode(nd) and not ap.name.word.isCompositePart(nd, nidsMap))){%]
 [%= actpara_nd.name.word%] :: "chan_event process"[%if(hasMore){%] and [%}%]	
 	[%}%]
 where
-	[%for(actpara_nd in actparas.select(ap|ap.name.word.isParaOfNode(nd) and not ap.name.word.isCompositePart(nd, nidsMap))){%]
+	[%for(actpara_nd in gparas.select(ap|ap.name.word.isParaOfNode(nd) and not ap.name.word.isCompositePart(nd, nidsMap))){%]
 [simp del] :\<open>[%= actpara_nd.name.word%] = 
 	[%=parseActionOrMarker(actpara_nd.circusAction, actpara_nd)%] \<close> [%if(hasMore){%] | [%}%]
 	
@@ -332,7 +346,7 @@ where
 [%}%]
 [%if(cont.containerDepth(nidsMap) > 0){
 	for(kind in Sequence{"composeNodes_", "ncCoreBehaviour_", "ncBehaviour_"}){
-		for(actpara in actparas.select(ap|ap.name.word = kind + cont)){%]
+		for(actpara in gparas.select(ap|ap.name.word = kind + cont)){%]
 
 fixrec [%= actpara.name.word%] :: "chan_event process"
 where 
@@ -345,7 +359,7 @@ where
 
 
 [*the rest of actionpara*]
-[%for(actpara in actparas.select(ap|not (ap.name.word.startsWith("Inactive_") 
+[%for(actpara in gparas.select(ap|not (ap.name.word.startsWith("Inactive_") 
 or ap.name.word.startsWith("InactiveJct_")
 or ap.name.word.startsWith("InactiveFn_")
 or ap.name.word.startsWith("Termination_")
@@ -366,7 +380,7 @@ fixrec [%= actpara.name.word%] :: "[%= actpara.actionWithSig()%]chan_event proce
 where 
 [simp del] :\<open>[%= actpara.nameWithSig()%] = 
 	[%=parseActionOrMarker(actpara.circusAction, actpara)%] \<close> 
-[%}%]
+[%}%][%}%]
 
 [*end of locale actions; the end below closes the theory (issue M: before, only one end was printed)*]
 end
@@ -375,7 +389,24 @@ end
 
 [*fixrec memory_v1 :: "int -> chan_event process"
   actionSig() is to print out "int -> " part*]
-[%operation Z!Para actionWithSig(): String{
+[%//Operations (28 Nov 2026): the operation that owns a paragraph (its name ends with _<FQN>) or a node container
+//(its FQN is <FQN> or ends with _<FQN>), the longest FQN first; "" for none
+operation String opOwner(byLen: Sequence): String{
+	for(f in byLen){
+		if(self.endsWith("_" + f)){
+			return f;
+		}
+	}
+	return "";
+}
+operation String opOwnerContainer(byLen: Sequence): String{
+	for(f in byLen){
+		if(self = f or self.endsWith("_" + f)){
+			return f;
+		}
+	}
+	return "";
+}%][%operation Z!Para actionWithSig(): String{
 	var str: String;
 	str = "";
 

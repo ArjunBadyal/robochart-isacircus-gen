@@ -373,6 +373,12 @@ var terminate_chanpara = Sequence{"terminate"}.createChannelPara("terminate_chan
 for(stm in RC!StateMachineDef.all()){
 	FQNllLocalVariables(stm);
 }
+//Operations (CONTROLLER_PLAN 9.2, 28 Nov 2026): the same for every operation definition. Its parameters are local
+//variables of the operation (decision 3 of Fang, 28 Nov 2026: a memory initialised with the arguments; see
+//opParameters), so they are renamed too. Without operation definitions this loop does nothing.
+for(op in RC!OperationDef.all()){
+	FQNllLocalVariables(op);
+}
 
 //To consider different configuration of the RoboChart models which can be a module, or controller, or just a stm.
 if(RC!RCModule.all().size()>0){
@@ -1528,6 +1534,7 @@ operation allVariables(context: RC!Context): Set<RC!Variable>{
 			varset.add(v);
 		}
 	}
+	varset.addAll(opParameters(context));
 	
 	for(i in context.pInterfaces){
 		for(vl in i.variableList.select(l|l.modifier = RC!VariableModifier#VAR)){
@@ -1570,6 +1577,7 @@ operation allLocalVariables(context: RC!Context): Set<RC!Variable>{
 			varset.add(v);
 		}
 	}
+	varset.addAll(opParameters(context));
 	
 	for(i in context.pInterfaces){
 		for(vl in i.variableList.select(l|l.modifier = RC!VariableModifier#VAR)){
@@ -1843,7 +1851,37 @@ operation allLocalVariablesandConst(context: Any): Set<RC!Variable>{
 			varset.add(v);
 		}
 	}
+	varset.addAll(opParameters(context));
 	return varset;
+}
+
+/* Parameters of an operation definition as local variables (CONTROLLER_PLAN 9.2, decision 3 of Fang, 28 Nov 2026).
+   The manual (Chapter 4 Rule 19, nproc(op)(params)) and RoboTool's CSP-M (OP_<op>::O__(id__, param_k)) make the
+   parameters process parameters, read directly. Here a parameter is a local variable of the operation (a Parameter
+   is a Variable in the metamodel): it has get_/set_ channels and a memory, and the memory is initialised with the
+   argument (getInitialOrDefaultValueAsExpr, varMemory, createOperationDefAsActionPara), so every read is a read of
+   the memory, as for any other variable. After the get_/set_ channels are hidden the two agree, as long as the
+   operation does not assign to the parameter. For every other context the set is empty, so nothing changes. */
+operation opParameters(context: Any): Sequence<RC!Variable>{
+	var ps = new Sequence<RC!Variable>;
+	if(context.isDefined() and context.isKindOf(RC!OperationDef)){
+		for(p in context.parameters){
+			ps.add(p);
+		}
+	}
+	return ps;
+}
+
+//the name of the parameter p of an operation definition in the generated paragraph stm_op_<FQN> and varMemory_<FQN>
+operation opParamName(p: RC!Variable): String{
+	if(p.~baseName.isDefined()){
+		return "param_" + p.~baseName;
+	}
+	return "param_" + p.name;
+}
+
+operation isOpParameter(v: Any): Boolean{
+	return v.isDefined() and v.isKindOf(RC!Parameter) and v.eContainer().isDefined() and v.eContainer().isKindOf(RC!OperationDef);
 }
 
 
@@ -2179,31 +2217,15 @@ operation createControllerAsProcessPara(c: RC!ControllerDef): Z!ProcessPara{
 	
 	var actionParaSeq = new Sequence<Z!ActionPara>;
 	
-	//to create operation sematics for defined ops
-	for(op in c.lOperations){
-		if(op.nodes.isDefined()){
-//			actionParaSeq.add(createOperationDefAsActionPara(op));
-			createOperationDefAsActionPara(op);
-		}
-	}
-	
-	//to create operation sematics for required ops
-	var requiredOperations = new Set<RC!OperationSig>;
-	for(ri in c.rInterfaces){
-		for(op in ri.operations){
-			requiredOperations.add(op);
-		}
-	}
-	
-	//eg.,
-	//CALL__move1(id__,
-//						    param_m,
-//						    param_m1) 	= move1Call.param_m.param_m1 -> SKIP
-//	createCallOpActionPara(op) = move1Call.param_m.param_m1 -> SKIP
-	
-	for(op in requiredOperations){
-//		actionParaSeq.add(createCallOpActionPara(op));
-		createCallOpActionPara(op);
+	/* The operations (CONTROLLER_PLAN 9.2, 28 Nov 2026; Rule 19, nproc(op) for each op of c.lOperations): each
+	   definition, inline or referenced by an OperationRef (followed, not copied), once, a called operation before
+	   its caller (opDefsInCallOrder). Before, only inline definitions were translated (an OperationRef has no
+	   nodes), in the order of the controller.
+	   The required operations of the controller (Rule 19, nproc(op) = <op>Call.params -> SKIP) are not paragraphs
+	   any more: a call prints the event directly (Rule 67). Before, createCallOpActionPara made a paragraph named
+	   <op>Call, like the channel <op>Call, which Isabelle rejects, and no call used it. */
+	for(d in opDefsInCallOrder(c)){
+		createOperationDefAsActionPara(d);
 	}
 	
 	
@@ -2412,30 +2434,7 @@ operation RC!Controller createchanParaCtrl()  {
 		var undefined_ops_chanpara = createChannelPara("undefined_op_channel_ctrl_" + self.FQN());
 		for(ri in self.rInterfaces){
 			for(op in ri.operations){
-				var op_seq = Sequence{op.name + "Call"};
-				var size = op.parameters.size();
-				if(size = 0){
-	
-					undefined_ops_chanpara.declList.decls.add(op_seq.createChannelDecl());	
-	
-				} else if(size = 1){
-										
-					var type_expr = op.parameters.at(0).type.createTypeExpr();
-					undefined_ops_chanpara.declList.decls.add(op_seq.createChannelDecl(type_expr));
-					
-				} else if(op.parameters.size()>1){
-					
-					var prodExpr = createProdExpr(op.parameters.at(0).type.createTypeExpr(), op.parameters.at(1).type.createTypeExpr());
-					var i = 2;
-					if(size > 2){
-						while(i<size){
-							prodExpr = createProdExpr(prodExpr,op.parameters.at(i).type.createTypeExpr());
-							i++;
-						}
-					}		
-				
-					undefined_ops_chanpara.declList.decls.add(op_seq.createChannelDecl(prodExpr));
-				}
+				undefined_ops_chanpara.declList.decls.add(opCallChannelDecl(op));
 			}
 		}
 	}
@@ -2663,12 +2662,25 @@ operation ctrlMemoryPara(c: RC!ControllerDef, insts: Sequence): Z!ActionPara{
 	return action.createActionPara(name);
 }
 
-//Decision 8 of Fang (25 Nov 2026): operations of a controller (Rule 27, generator issue R) are not translated yet; an
-//explicit warning instead of a silent undefined call CALL__<op>
+//Decision 8 of Fang (25 Nov 2026): a warning instead of a silent wrong output. Since the operations were implemented
+//(CONTROLLER_PLAN 9.2, 28 Nov 2026) only for the cases that are not supported: an operation without nodes (the
+//undefined body of Rule 28), a reference that is not to an operation definition, two definitions with one name,
+//recursion (opNotes).
 operation operationsNote(c: RC!ControllerDef, para: Z!ActionPara){
-	if(c.lOperations.size() > 0){
-		var note = "The operations of controller " + c.name + " (" + c.lOperations.collect(o|o.name).concat(", ")
-			+ ") are not supported yet (Chapter 4 Rule 27, generator issue R): a call of them in a state machine is printed as CALL__<operation>, which is not defined, so the theory does not load.";
+	var notes = new Sequence;
+	for(o in c.lOperations){
+		var d = opDefOf(o);
+		if(not d.isDefined()){
+			notes.add("The operation " + o.name + " of controller " + c.name + " is not an operation definition and is not translated (CONTROLLER_PLAN 9.2).");
+		} else if(d.nodes.size() = 0){
+			notes.add("The operation " + d.name + " of controller " + c.name + " has no nodes (Chapter 4 Rule 28, undefined body): not supported (CONTROLLER_PLAN 9.2); a call of it is printed as the event " + d.name + "Call.");
+		} else if(nopsDefs().get(d.name) <> d){
+			notes.add("Two definitions of an operation named " + d.name + ": only the first is used (known limitation, CONTROLLER_PLAN 9.2).");
+		}
+	}
+	notes.addAll(opNotes());
+	if(notes.size() > 0){
+		var note = notes.concat(" ");
 		if(para.generatorNote.isDefined() and para.generatorNote <> ""){
 			para.generatorNote = para.generatorNote + " " + note;
 		} else {
@@ -2749,18 +2761,146 @@ operation getsetChannels(stm: RC!StateMachineDef): Set<String>{
 }
 
 
-//Rule 27
+/* Rule 27, rewritten 28 Nov 2026 (CONTROLLER_PLAN 9.2, operations O1-O3).
+   stm_op_<FQN> = (stateful(op)) \ {terminate}, with stateful written out (Rule 29): the memory varMemory_<FQN> is
+   called with the parameters, which initialise the memories of the parameters (opParameters, decision 3). With
+   parameters the paragraph is a ParamAction over param_<p> (printed stm_op_<FQN>\<cdot>param_p...), and so is
+   varMemory_<FQN>. Before, the paragraph stateful_<FQN> was built and deleted, and the parameters were not bound. */
 operation createOperationDefAsActionPara(op: RC!OperationDef): Z!ActionPara{
-	var statefulpara = stateful(op);
-	
-//	statefule is an actionpara, the action of this actionpara is assigned to action below
-	var action = statefulpara.circusAction.createHideAction(Sequence{"terminate"});
-	"lin 797".println(); op.eContainer().println();
-	
-//	now, stateful only has a name, no action, and it is no more needed, so deleted
-	delete statefulpara;
+	var mb = machineBody(op);
+	var vm = varMemory(op);
+	var params = opParameters(op);
+	var vmCall;
+	if(params.size() > 0){
+		var args = new Sequence<Z!Expr>;
+		for(p in params){
+			args.add(opParamName(p).createRefExpr(false,false));
+		}
+		vmCall = vm.name.word.createCallAction(args);
+	} else {
+		vmCall = vm.name.word.createCallAction();
+	}
+	var channelSet = getsetLocalChannels(op);
+	var channelSetAndTerm = getsetLocalChannels(op);
+	channelSetAndTerm.add("terminate");
+	var action = createParallelAction(channelSetAndTerm, mb.name.word.createCallAction(), vmCall).createHideAction(channelSet.asSequence());
+	action = action.createHideAction(Sequence{"terminate"});
+	if(params.size() > 0){
+		action = action.opParamAction(params);
+	}
 	return action.createActionPara("stm_op_" + op.FQN());
-	
+}
+
+//a ParamAction over the parameters of an operation definition (names opParamName), around the action self
+operation Z!CircusAction opParamAction(params: Sequence): Z!ParamAction{
+	var pa = new Z!ParamAction;
+	pa.isParamCommand = true;
+	pa.circusAction = self;
+	pa.declList = new Z!ZDeclList;
+	for(p in params){
+		var d = new Z!VarDecl;
+		d.nameList = createNameList(Sequence{opParamName(p)});
+		d.expr = p.type.createTypeExpr();
+		pa.declList.decls.add(d);
+	}
+	return pa;
+}
+
+/* nops (Chapter 4 Rule 19), CONTROLLER_PLAN 9.2 (28 Nov 2026): the operation definitions that the controllers
+   provide, by name: each element of c.lOperations, an inline OperationDef or an OperationRef, whose .ref is
+   followed (no copy). A call of an operation in nops is the process stm_op_<FQN of the definition> (Rule 67);
+   any other call is of an undefined operation, <op>Call -> Skip. A state machine alone has no nops, as in the
+   manual and RoboTool's CSP-M (all its required operations are undefined). Known limitation: two different
+   definitions with one name (the first is used, with a warning, opNotes). */
+@cached
+operation nopsDefs(): Map{
+	var m = new Map;
+	for(c in RC!ControllerDef.all()){
+		for(o in c.lOperations){
+			var d = opDefOf(o);
+			if(d.isDefined() and d.nodes.size() > 0 and not m.containsKey(d.name)){
+				m.put(d.name, d);
+			}
+		}
+	}
+	return m;
+}
+
+operation opDefOf(o: Any): Any{
+	if(o.isKindOf(RC!OperationRef)){
+		var r = o.ref;
+		if(r.isDefined() and r.isKindOf(RC!OperationDef)){
+			return r;
+		}
+		return null;
+	}
+	if(o.isKindOf(RC!OperationDef)){
+		return o;
+	}
+	return null;
+}
+
+operation RC!Call calledDef(): Any{
+	var m = nopsDefs();
+	if(m.containsKey(self.`operation`.name)){
+		return m.get(self.`operation`.name);
+	}
+	return null;
+}
+
+operation isDefinedOp(name: String): Boolean{
+	return nopsDefs().containsKey(name);
+}
+
+//the operation definition or state machine body that contains the element e
+operation enclosingBody(e: Any): Any{
+	var x = e.eContainer();
+	while(x.isDefined()){
+		if(x.isKindOf(RC!OperationDef) or x.isKindOf(RC!StateMachineDef)){
+			return x;
+		}
+		x = x.eContainer();
+	}
+	return null;
+}
+
+/* The definitions of the operations of controller c, each once, a called operation before its caller (Isabelle
+   needs a constant before its use; RC2Z creates the paragraphs in this order, and the HOL-CSP template prints the
+   paragraphs of each operation in this order, before the machines). Recursion is a known limitation: the cycle is
+   cut and reported (opNotes). */
+operation opDefsInCallOrder(c: RC!ControllerDef): Sequence{
+	var result = new Sequence;
+	for(o in c.lOperations){
+		var d = opDefOf(o);
+		if(d.isDefined() and d.nodes.size() > 0){
+			addOpDefAfterCallees(d, result, new Sequence);
+		}
+	}
+	return result;
+}
+
+operation addOpDefAfterCallees(d: RC!OperationDef, result: Sequence, visiting: Sequence){
+	if(result.includes(d)){
+		return;
+	}
+	if(visiting.includes(d)){
+		opNotes().add("The operation " + d.name + " calls itself, directly or through other operations; recursive operations are not supported (CONTROLLER_PLAN 9.2), the theory does not load.");
+		return;
+	}
+	visiting.add(d);
+	for(call in RC!Call.all().select(x | enclosingBody(x) = d)){
+		var cd = call.calledDef();
+		if(cd.isDefined()){
+			addOpDefAfterCallees(cd, result, visiting);
+		}
+	}
+	visiting.remove(d);
+	result.add(d);
+}
+
+@cached
+operation opNotes(): Sequence{
+	return new Sequence;
 }
 
 //Rule 28
@@ -2876,6 +3016,11 @@ operation varMemory(stm: RC!Context): Z!ActionPara{
 		}
 	}
 	
+	//an operation definition with parameters (CONTROLLER_PLAN 9.2, 28 Nov 2026): varMemory_<FQN>\<cdot>param_p..., the
+	//memories of the parameters start with the arguments (getInitialOrDefaultValueAsExpr)
+	if(opParameters(stm).size() > 0){
+		varMemory = varMemory.opParamAction(opParameters(stm));
+	}
 	return varMemory.createActionPara("varMemory_"+ stm.FQN());
 }
 
@@ -2883,6 +3028,10 @@ operation varMemory(stm: RC!Context): Z!ActionPara{
 operation RC!Variable getInitialOrDefaultValueAsExpr(): Z!Expr{
 
 	("line 1643, var = " + self).println();
+	//a parameter of an operation definition: the memory starts with the argument (opParameters)
+	if(isOpParameter(self)){
+		return opParamName(self).createRefExpr(false,false);
+	}
 	if(self.initial != null){
 		"self.initial != null".println();
 		return self.initial.createExpr();
@@ -3914,6 +4063,12 @@ operation RC!NodeContainer createchanParaNC()  {
 		}
 	}
 	
+	//Case 1b: the parameters of an operation definition, which are local variables (opParameters; none for a machine)
+	for(v in opParameters(self)){
+		var var_seq = Sequence{"get_" + v.name, "set_" + v.name, "setL_" + v.name, "setR_" + v.name};
+		var_chanpara.declList.decls.add(var_seq.createChannelDecl(v.type.createTypeExpr()));
+	}
+	
 	//Case 2: vars declared in the defined interfaces
 	for(defined_interface in self.interfaces){
 		for(vl in defined_interface.variableList){
@@ -4083,31 +4238,10 @@ operation RC!NodeContainer createchanParaNC()  {
 	if(isMachine and self.hasRequiredOps()){//TBC with Pedro: is hasRequiredOps enough?
 		var undefined_ops_chanpara = createChannelPara("undefined_op_channel_stmbd_" + self.FQN());
 		for(ri in self.rInterfaces){
-			for(op in ri.operations){
-				var op_seq = Sequence{op.name + "Call"};
-				var size = op.parameters.size();
-				if(size = 0){
-	
-					undefined_ops_chanpara.declList.decls.add(op_seq.createChannelDecl());	
-	
-				} else if(size = 1){
-										
-					var type_expr = op.parameters.at(0).type.createTypeExpr();
-					undefined_ops_chanpara.declList.decls.add(op_seq.createChannelDecl(type_expr));
-					
-				} else if(op.parameters.size()>1){
-					
-					var prodExpr = createProdExpr(op.parameters.at(0).type.createTypeExpr(), op.parameters.at(1).type.createTypeExpr());
-					var i = 2;
-					if(size > 2){
-						while(i<size){
-							prodExpr = createProdExpr(prodExpr,op.parameters.at(i).type.createTypeExpr());
-							i++;
-						}
-					}		
-				
-					undefined_ops_chanpara.declList.decls.add(op_seq.createChannelDecl(prodExpr));
-				}
+			//only the undefined operations (CONTROLLER_PLAN 9.2, 28 Nov 2026): a call of an operation in nops is the
+			//process stm_op_<FQN>, not an event; before, <op>Call was declared for every required operation
+			for(op in ri.operations.select(o | not isDefinedOp(o.name))){
+				undefined_ops_chanpara.declList.decls.add(opCallChannelDecl(op));
 			}
 		}
 	}
@@ -5087,11 +5221,40 @@ operation sharedVarSet(c: Any): Sequence<String>{
 operation requiredOps(nc: RC!NodeContainer): Sequence<String>{
 	var seq = new Sequence<String>;
 	for(ri in nc.rInterfaces){
-		for(op in ri.operations){
+		//only the undefined operations (CONTROLLER_PLAN 9.2, 28 Nov 2026): <op>Call is not declared for an operation
+		//in nops
+		for(op in ri.operations.select(o | not isDefinedOp(o.name))){
 			seq.add(op.name + "Call"); 
 		}
 	}
 	return seq;
+}
+
+/* The channel <op>Call of an undefined operation (CONTROLLER_PLAN 9.2, 28 Nov 2026): no type for no parameter, the
+   type of the parameter for one, the product of the types for several. Two parameters: A \<times> B, as before.
+   Three or more: ONE n-ary product, printed (A\<times>B\<times>C) and read A \<times> (B \<times> C), the type of the flat
+   tuple (a, b, c) that Rule 67 sends (as the fix of generator issue II for functions); before, they were folded
+   into ((A \<times> B) \<times> C). */
+operation opCallChannelDecl(op: RC!OperationSig): Z!ChannelDecl{
+	var op_seq = Sequence{op.name + "Call"};
+	var size = op.parameters.size();
+	if(size = 0){
+		return op_seq.createChannelDecl();
+	}
+	if(size = 1){
+		return op_seq.createChannelDecl(op.parameters.at(0).type.createTypeExpr());
+	}
+	if(size = 2){
+		return op_seq.createChannelDecl(createProdExpr(op.parameters.at(0).type.createTypeExpr(), op.parameters.at(1).type.createTypeExpr()));
+	}
+	var paramTypes = new Sequence;
+	for(p in op.parameters){
+		paramTypes.add(p.type.createTypeExpr());
+	}
+	var prodExpr = new Z!ProdExpr;
+	prodExpr.exprList = new Z!ZExprList;
+	prodExpr.exprList.exprs = paramTypes;
+	return op_seq.createChannelDecl(prodExpr);
 }
 
 
@@ -7666,7 +7829,13 @@ operation createAndExpr(
 	return 	expr;
 }
 
-//CSP Rule 67
+/* CSP Rule 67, rewritten 28 Nov 2026 (CONTROLLER_PLAN 9.2). A call of an operation in nops (nopsDefs) is the
+   process of its definition with the arguments, stm_op_<FQN>\<cdot>a1\<cdot>a2 (Rule 27); a call of any other
+   operation is the event <op>Call with the arguments, then Skip (Rule 19, the required operations: <op>Call -> Skip,
+   <op>Call!a -> Skip, <op>Call!(a1, ..., an) -> Skip; RoboTool's CSP-M CALL__<op> = <op>Call.a1....an -> SKIP).
+   The events of a defined operation are the caller's events of the same name (the validator requires the caller to
+   have every event of the operation), so no renaming is needed. Before, every call was printed CALL__<op>(args),
+   a process that was never defined (generator issue R). */
 operation RC!Call createCallStmtAsAction(): Z!CircusAction{
 	
 	var list = new Sequence<Z!Expr>;
@@ -7674,9 +7843,24 @@ operation RC!Call createCallStmtAsAction(): Z!CircusAction{
 	for(elem in self.args){
 		list.add(elem.createExpr());
 	}
-//	var circusAction = self.`operation`.name.createCallAction(list);
-	var circusAction = ("CALL__" + self.`operation`.name).createCallAction(list);
-	return circusAction;
+	var d = self.calledDef();
+	if(d.isDefined()){
+		if(list.size() > 0){
+			return ("stm_op_" + d.FQN()).createCallAction(list);
+		}
+		return ("stm_op_" + d.FQN()).createCallAction();
+	}
+	var chan = self.`operation`.name + "Call";
+	if(list.size() = 0){
+		return createPrefixingAction(createSynchCommunication(chan), createSkipAction());
+	}
+	var value;
+	if(list.size() = 1){
+		value = list.at(0);
+	} else {
+		value = list.createTupleExpr();
+	}
+	return createPrefixingAction(createOutputCommunicationFromZExpr(chan, value, "OUTPUT"), createSkipAction());
 }
 
 

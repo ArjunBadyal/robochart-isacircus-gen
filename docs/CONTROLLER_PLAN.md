@@ -884,6 +884,37 @@ Known limitations:
 Test models: new op_undef, ctl_op, op_nested; existing c7 and ChemicalDetector's MicroController
 (`opref op_ref0 = changeDirection`). Effort: about 5-6 days.
 
+STATUS (28 Nov 2026): O1, O2 and O3 implemented on controller-layer (RC2Z.eol, circusM2T_HOLCSP.egl; circusM2T.egl
+not changed).
+- RC2Z: `nopsDefs` (nops: c.lOperations, an OperationRef followed by `.ref`); `opDefsInCallOrder` (each definition
+  once, a called operation before its caller; recursion cut with a warning); Rule 27 `createOperationDefAsActionPara`
+  written out (`stm_op_<FQN>`, with parameters a ParamAction over `param_<p>`); parameters as local variables
+  (`opParameters` in allLocalVariables, allLocalVariablesandConst, allVariables and the variable channels;
+  `FQNllLocalVariables` for every OperationDef; the memory starts with the argument, `getInitialOrDefaultValueAsExpr`,
+  `varMemory` a ParamAction); Rule 67 `createCallStmtAsAction` (`stm_op_<FQN>\<cdot>args`, or `<op>Call -> Skip`,
+  `<op>Call!a -> Skip`, `<op>Call!(a1, ..., an) -> Skip`); `<op>Call` declared only for undefined operations
+  (machine channels, sem__events), n-ary product for three or more parameters (`opCallChannelDecl`); the paragraphs
+  `<op>Call` of createCallOpActionPara are no longer made (their names clashed with the channels); `operationsNote`
+  warns only for what is not supported (no nodes, a reference to something else, two definitions with one name,
+  recursion).
+- HOL-CSP template: the paragraphs of each operation (those whose name ends with `_<FQN>`) are printed as one group
+  before the machines, in the order of the `stm_op_` paragraphs. Without operations: one group, the same text.
+- Plan item 4 ("events of the operation that the caller does not have are hidden") is not needed: RoboTool's
+  validator rejects such a model ("'Reset' uses event 'done' but 'M' does not use or define 'done'"), so the events
+  of an operation are always events of the caller, with the same channel names.
+- Verified (28 Nov 2026): GenAll of all 46 regression models against 589f23b: every model without an operation
+  byte-identical or the same tokens in another order (the known order differences: c3, c5, c6, c9, c9b, ff3,
+  kk_unsupported, nn_names); only c7 changes. Isabelle (RC_HOL-CSP of AG-dev trigger-fqn-naming 28b9918): the HOL-CSP
+  theories of op_undef, op_undef_stm, ctl_op, op_nested and c7 load, one locale `actions`; the Trans-core theories
+  have one locale `trans_core_action`; those of op_undef, op_undef_stm, ctl_op and op_nested load completely; in c7's
+  two lemmas fail, as issue T describes (not a load failure): `..._trans_core_ddlf` of the inner level of the
+  composite state of Op (guard `y == k`) and the `find_counterexample` step of the machine s (s0 has no outgoing
+  transition; this lemma was in the output of 589f23b too); a copy without these proof steps loads. FDR (AG-dev `robochart-models/controller-fdr/
+  operations/`, transcription by `../thy2csp/thy2csp.py`): op_undef, op_undef_stm, ctl_op and c7 against RoboTool's
+  CSP-M, `[T=`, `[F=`, `[FD=` in both directions, all as predicted (pass); a mutant fails as predicted.
+- Not done: ChemicalDetector's MicroController; the known limitations above. SEMANTICS_DIFFERENCES 34 (parameters),
+  35 (RoboTool's CSP-M with an event named `out`).
+
 ### 9.3 Module level (Chapter 4 Rules 1-18)
 
 CORRECTION (Fang, 28 Nov 2026) of the stage A assessment:
