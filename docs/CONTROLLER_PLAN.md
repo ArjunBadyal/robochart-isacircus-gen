@@ -904,7 +904,10 @@ not changed).
   of an operation are always events of the caller, with the same channel names.
 - Verified (28 Nov 2026): GenAll of all 46 regression models against 589f23b: every model without an operation
   byte-identical or the same tokens in another order (the known order differences: c3, c5, c6, c9, c9b, ff3,
-  kk_unsupported, nn_names); only c7 changes. Isabelle (RC_HOL-CSP of AG-dev trigger-fqn-naming 28b9918): the HOL-CSP
+  kk_unsupported, nn_names); only c7 changes. Rerun with the committed rules (d6f29ae): the same, except that more
+  models show order differences, and ctl2 differs in the comments over the channel groups
+  (`shared_var_channel_stmbd_m1_C_ctl2` instead of `..._m2_...`, the same channels): which machine is processed first
+  varies between runs; three runs of the 589f23b rules on ctl2 gave m1, m2, m1. Isabelle (RC_HOL-CSP of AG-dev trigger-fqn-naming 28b9918): the HOL-CSP
   theories of op_undef, op_undef_stm, ctl_op, op_nested and c7 load, one locale `actions`; the Trans-core theories
   have one locale `trans_core_action`; those of op_undef, op_undef_stm, ctl_op and op_nested load completely; in c7's
   two lemmas fail, as issue T describes (not a load failure): `..._trans_core_ddlf` of the inner level of the
