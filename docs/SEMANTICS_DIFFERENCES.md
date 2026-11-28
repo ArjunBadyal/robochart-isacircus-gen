@@ -676,3 +676,47 @@ the generator).
   The set `shared_variable_events_in_stmbd_<m>` is still declared but no longer used by Rule 25.
 - Kind: error of the generator (both cases); typo of the manual (`shared`, confirmed by Alvaro).
 - Status: fixed for both cases (with required variables 26 Nov 2026, without 27 Nov 2026), as the CSP-M.
+
+## 29-33. Module level (Chapter 4 Rules 1-18): differences between the manual and the CSP-M (28 Nov 2026)
+
+Found by reading, while planning the module level (CONTROLLER_PLAN Section 9; nothing implemented yet). CSP-M:
+`compileAux` and the helpers of [CModuleGenerator.xtend](https://github.com/UoY-RoboStar/robochart-csp-gen/blob/a6412b40c83ded4ab2c18c2b9bd28575ec270983/circus.robocalc.robochart.generator.csp/src/circus/robocalc/robochart/generator/csp/comp/untimed/CModuleGenerator.xtend) at a6412b4. DECISION (Fang, 28 Nov 2026): this generator follows the CSP-M in
+all five; TO ASK ALVARO (the module level is his). Each entry is to be checked with FDR when the module level is
+implemented (test models mod1, mod_term, mod_op).
+
+### 29. (M1) Initial values of the platform variables
+
+- Manual: Rule 1, Rule 12 (`modMemory`): the memory starts with the initial values; no step forwards them to the
+  controllers.
+- CSP-M: `set_v!init ->` for every platform variable with an initial value, in front of composeControllers (66-75),
+  so the module memory forwards the initial value to the controllers' copies (the module counterpart of entry 25).
+- This generator (planned): as the CSP-M.
+- Kind: difference in meaning (what a controller reads before the first write). Status: decided, to ask Alvaro.
+
+### 30. (M2) Unconnected events of a controller are hidden
+
+- Manual: Rule 15 (`renamingController`) and Rule 16 do not hide unconnected events.
+- CSP-M: `RenamingControllerChanset` (454-474) hides the events of a controller that are not connected.
+- This generator (planned): as the CSP-M; the same as entry 23 one level down.
+- Kind: difference in meaning (visible events). Status: decided, to ask Alvaro.
+
+### 31. (M3) Connection events between controllers are hidden
+
+- Manual: Rule 14 (`composeControllers`) does not hide them.
+- CSP-M: hidden after composeControllers (`\ diff(intersection,{|terminate|})`, 251-284).
+- This generator (planned): as the CSP-M.
+- Kind: difference in meaning (visible events). Status: decided, to ask Alvaro.
+
+### 32. (M4) The second direction of a bidirectional asynchronous connection
+
+- Manual: Rule 17 (`buffer`) uses `c.mult` for the second direction.
+- CSP-M: `c.bidirec` (buffers 300-339).
+- This generator (planned): as the CSP-M.
+- Kind: naming of an event (no difference in behaviour expected). Status: decided, to ask Alvaro.
+
+### 33. (M5) get_v of the platform variables is hidden
+
+- Manual: Rule 1 does not hide `get_v`.
+- CSP-M: `get_v` of every platform variable hidden (and `set_v` unless the assignments are visible), 94-108.
+- This generator (planned): as the CSP-M.
+- Kind: visible events; harmless (no process outside the module performs `get_v`). Status: decided, to ask Alvaro.

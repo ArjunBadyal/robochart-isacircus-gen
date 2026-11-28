@@ -819,5 +819,127 @@ To do (recorded 25 Nov 2026, not done):
 - Two references to ONE definition in a controller: supported by enterInstance/leaveInstance, not tested.
 - Module level (step 4): ControllerRef/RoboticPlatformRef still cloned by replaceRef; module memory still writes
   `set_Ext_`.
-- The Trans-core theory of a controller model prints one `Transc` per machine; not checked beyond loading of the
-  HOL-CSP theory (the Trans-core theories were not loaded).
+- The Trans-core theory of a controller model prints one `Transc` per machine. (Corrected 28 Nov 2026: this bullet
+  said "the Trans-core theories were not loaded"; that was written before 47c3acf. Since 47c3acf they are loaded, see
+  the bullet "Trans-core theory of a controller model" above. They have not been loaded again on the merge commits
+  2edbace and 43fbd2c.)
+
+## 9. Plan of 27-28 Nov 2026: operations, module level, release (decisions of Fang, 28 Nov 2026)
+
+Written from the read-only assessment of 27 Nov 2026 (stage A). The decisions are Fang's, 28 Nov 2026. Nothing in
+this section is implemented yet, except where a commit is named.
+
+### 9.1 Missing before controller-layer is merged into main (with effort)
+
+1. On the merged tree: `mvn verify`, build the plugin, test the menu in RoboTool. About 0.5 day.
+2. Token regression of all models against main 2b3ce47. About 0.5 day.
+3. Load on the merged tree: the 5 controller models and their Trans cores, the new operations and module models,
+   and a sample of models without a controller (the flat MakePlan alone takes about 9 minutes). About 0.5-1 day of
+   machine time.
+4. The 8 ITP configurations: their Trans cores byte-identical with f585967, or the proofs rerun. The library used is
+   the one on AG-dev trigger-fqn-naming after the merge of stm-proof-support (2083f64 or later; the commit is to be
+   recorded with the result). About 0.5 day.
+5. FDR comparisons in both directions (`[T=`, `[F=`, `[FD=`; predictions written before the run). Decision 6,
+   28 Nov 2026:
+   - operations: op_undef, ctl_op, c7;
+   - module: mod1, mod_term, mod_op;
+   - controllers still to compare: ctl_comp, DDLK;
+   - one small test of two references to one definition;
+   - robot_ctrl is not done.
+6. Documentation. About 0.5-1 day:
+   - release notes: DD becomes partly fixed; the known limitations of 9.4; operations and module limitations; the
+     proof-support output reaches only ncCoreBehaviour;
+   - the corrections of Section 8 and of CONTROLLER_MODULE_STATUS Section 6 (done 28 Nov 2026, this commit);
+   - the list of Ax_CyPhyCircus/IsaCircus changes for Arjun.
+7. SEMANTICS_DIFFERENCES 22 (rvars, Alvaro) and 23 (hiding, Pedro): wait for the answers, or release as provisional.
+
+### 9.2 Operations (issue R; Chapter 4 Rules 19, 27, 28, 67)
+
+RoboChart has no operation defined inside a state machine. There are three cases:
+- an operation provided by a controller, by `opref` or defined inline;
+- an operation that a controller requires of the platform;
+- a state machine on its own that calls an undefined operation.
+
+M2M:
+1. Rule 19 resolves each OperationRef. Each definition is translated once, as `stm_op_<FQN>`, and a map `nops` is
+   kept.
+2. Rule 67: a call of an operation in `nops` is printed as `stm_op_X·(args)`; otherwise as
+   `oCall❙!(args) → Skip`. `createCallOpActionPara` (its name clashes with the channel) and `CALL__` go.
+3. Parameters as the CSP-M (decision 3): local variables, with a memory initialised with the arguments.
+4. Events of the operation that the caller does not have are hidden. A called operation is printed before its
+   caller.
+
+Supported first:
+- O1: undefined operations with 0, 1 or n parameters, in a machine alone and in a controller;
+- O2: operations provided by a controller, with or without parameters, including c7's composite state;
+- O3: an operation that calls an operation.
+
+Known limitations:
+- operations that access the caller's variables: deferred (decision 4);
+- the undefined body of Rule 28;
+- recursion;
+- timed operations;
+- two definitions with the same name.
+
+Test models: new op_undef, ctl_op, op_nested; existing c7 and ChemicalDetector's MicroController
+(`opref op_ref0 = changeDirection`). Effort: about 5-6 days.
+
+### 9.3 Module level (Chapter 4 Rules 1-18)
+
+CORRECTION (Fang, 28 Nov 2026) of the stage A assessment:
+- The M2M rules of Rules 1-18 exist in RC2Z.
+- The exception step of Rule 1 is commented out on purpose. That is option 2 (RC2Z header comment, lines 72-77),
+  not a defect.
+- The other points of the assessment came from a subagent's reading and are to be checked in the code, one by one,
+  with line and text, before the module level is started:
+  - Rule 1: `bufferSet` undefined, and the form of the parallel call;
+  - Rule 12: `set_Ext_` where the channels are `set_EXT_`;
+  - Rule 14: `"teminate"`;
+  - Rule 15: the old `e\<cdot>in` syntax.
+  That check, with a new estimate of the effort, is reported to Fang first.
+
+Plan, after that check:
+1. Extend decision 6 to ControllerRef and RoboticPlatformRef (decision 5, 28 Nov 2026). They are no longer cloned:
+   the translation follows `.ref` to the definition, and instance names are computed from the reference path. This
+   is a nested instance context: module, controller instance, machine instance.
+2. Rules 1, 12, 14, 15, 17 and 18 as action paragraphs in one BasicProcess, printed by the existing action code.
+3. Variant (ii) one level up: `renamingController_<c>`.
+4. A check for two names with different types.
+
+Termination (decision 2): option 2, as at the controller level, plus an A/B check with FDR on a module model with a
+final state and a value in a buffer (mod_term).
+
+The differences between the manual and the CSP-M (SEMANTICS_DIFFERENCES 29-33, M1-M5) follow the CSP-M (decision 1);
+they are to be asked of Alvaro. rvars: the module level's Rule 3 already covers `set_EXT_vid(v,c)`, as the CSP-M;
+the open question of SEMANTICS_DIFFERENCES 22 concerns only the inside of a controller.
+
+Test models: new mod1, mod_term, mod_op; existing `dti/enriched/ScrewDetection_module.rct` and ChemicalDetector's
+module. Effort estimated at stage A: 8-10 days (to be estimated again after the check above).
+
+### 9.4 Rules for every step
+
+Gate every change on "the model has an operation" or "the model has a module". `circusM2T.egl` is not changed:
+the IsaCircus backend is done in the SCP tool-paper repository. The output of models without operations and
+modules must stay identical with 589f23b, up to the known order differences.
+
+Each step is verified by:
+- GenAll;
+- loading the HOL-CSP and Trans-core theories in Isabelle (one locale `trans_core_action` only);
+- the FDR comparisons of 9.1 point 5.
+
+What the existing IsaCircus plugin will see, to be listed for Arjun:
+- `CALL__` replaced;
+- the module as one BasicProcess instead of several Z Processes;
+- `terminate` added by option 2;
+- names with instance prefixes.
+
+Known limitations carried into the release (stage A, 1a):
+- one controller per model (defect 10);
+- two references to one definition: supported, test pending;
+- set-typed variables (BB), HH, JJ;
+- toolkit functions and quantifiers;
+- the precondition guards are provisional;
+- an assumption followed by a sequential composition needs the manual edits E1/G3/G4;
+- SEMANTICS_DIFFERENCES 22 and 23 open, 25 to be filed as a GitHub issue;
+- the IsaCircus controller has never been loaded.
+

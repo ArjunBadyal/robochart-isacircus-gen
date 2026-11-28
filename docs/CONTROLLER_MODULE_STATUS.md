@@ -591,7 +591,10 @@ Checked on 25 Nov 2026 (dev-tools GenAll, generator controller-layer, uncommitte
   of f242344 itself also show (c6, d1, itp_tb_ddlf). itp_lre, itp_lre2d fail in the M2M step, as on f242344. The
   Trans-core theories of the ITP configurations are identical, so the ITP proof theories are not affected (not rerun).
 - Controller models: ctl2 (71 s), the running example obsDetect (44 s), robot_ctrl (c0e67a0 `example_robot.rct`,
-  45 s), DDLK (193 s) load in Isabelle; ctl_comp stops at a machine-level defect (CONTROLLER_PLAN 8, to do); c7 gives
+  45 s), DDLK (193 s) load in Isabelle; ctl_comp stopped at a machine-level defect (CONTROLLER_PLAN 8; UPDATED 28 Nov 2026:
+  that was generator issue OO, fixed in fdd0bdf; ctl_comp loads since then, 52 s on fdd0bdf, and on 47c3acf, 69 s,
+  see the bullet "Trans-core theory of a controller model" in CONTROLLER_PLAN 8; not loaded again on the merge
+  commits 2edbace and 43fbd2c); c7 gives
   the operations warning and does not load (CALL__Op). No duplicate declaration in any HOL-CSP, Trans-core or
   IsaCircus theory of these.
 - FDR (proof repository `robochart-models/controller-fdr/`): see the report; the HOL-CSP controller layer of ctl2 and
