@@ -786,17 +786,35 @@ implemented (test models mod1, mod_term, mod_op).
 - Rule: test models for FDR comparisons do not use `in` or `out` as event names (CONTROLLER_PLAN 9.4).
 - Kind: defect of RoboTool's CSP-M generator (names). Status: issue drafted (CONTROLLER_PLAN 9.5), Fang files it.
 
-## 36. Timed features in the untimed semantics (29 Nov 2026)
+## 36. Timed features in the untimed semantics (29 Nov 2026; on every level since 29 Nov 2026)
 
-- Manual: Chapter 4 (untimed semantics) does not cover clocks, `since`, `wait` and clock resets; Chapter 5 and the
-  timed semantics do.
-- RoboTool: its validator warns "A transition condition in <m> uses timed expressions. In the untimed semantics, the
-  whole condition is ignored."; its untimed CSP-M translates `wait(t)` as `SKIP` (ChemicalDetector's Movement:
-  `...CALL__changeDirection(...));SKIP ;`).
-- This generator (29 Nov 2026, found with ChemicalDetector's module; CONTROLLER_PLAN 9.3): the same. A transition
-  condition with a timed expression (`ClockExp`) is ignored, with a GENERATOR WARNING; `wait(t)` is `Skip`. Clock
-  resets (`#T`) produce nothing (as before). Before, RC2Z stopped ("The 'no null' constraint is violated") or left
-  the action out (GENERATOR_ERROR_missing_action).
-- Kind: as RoboTool (an abstraction of timed models in the untimed semantics). Gated: only for a model with a
-  module (as every change of the module level); a machine alone or a controller with timed features is unchanged
-  (RC2Z still stops there). Whether to extend it to them is Fang's decision.
+- Manual: the untimed semantics (Section 4.1, Chapter 4 Rules 1-73) has no rule for clocks, `since(C)`,
+  `sinceEntry(S)`, `wait`, clock resets `#C`, statement deadlines `<{d}` or transition deadlines; its functions
+  `vars` and `usedVariables` mention deadlines (Rule 49: `vars(t.deadline)`) but no rule gives them a meaning. They
+  are defined only by the timed semantics (Section 4.2, from p. 57): Rule 76 (clocks of the states for
+  `sinceEntry`), Rules 79-81 (transition deadlines), Rule 83 (a condition of a transition, `[[t.condition]]_Expr &`,
+  with the clock resets of Rule 84), Rules 85-88 (clocks), Rule 94 (statement deadline,
+  `[[s.stmt]] △ (Wait([[s.deadline]]); Stop_U)`), Rules 95-98 (`wait`: `SStop △ Wait(e)`, or an internal choice
+  over a set of durations), Rules 99 and 101 (clock reset: `SStop △ clockReset.id(c) → Skip`), Rule 100. Section
+  4.2 begins: "The untimed semantics of controllers, state machines, operations, and nodes is largely reused".
+- RoboTool (robochart-csp-gen a6412b4, `comp/untimed`): a transition condition that contains `since` or `sinceEntry`
+  is replaced as a whole by `true` (`CTransitionGenerator.xtend` lines 49-51, `isClockExp` in
+  `CGeneratorUtils.xtend` lines 714-778: ClockExp and StateClockExp, through the logical, relational and arithmetic
+  operators), so the other conjuncts are lost too; its validator warns "A transition condition in <m> uses timed
+  expressions. In the untimed semantics, the whole condition is ignored." (issue code
+  timedConditionInUntimedSemantics; the CSP generator copies the validator's warnings with issue data "untimed"
+  into `<file>.warning.txt`, `CUntimedGenerator.xtend` lines 158-163). `wait` and `#C` are `SKIP`
+  (`CStatementGenerator.xtend` lines 278-284), a statement with a deadline is its statement
+  (lines 264-266), transition deadlines and transition clock resets are not read. No other warning.
+- This generator, the same on every level (state machine, controller, module; decision of Fang, 29 Nov 2026): a
+  transition condition with `since` or `sinceEntry` is ignored as a whole, with a GENERATOR WARNING
+  (hasUntimedCondition); `wait` and `#C` are `Skip`; a statement with a deadline is its statement (as `ParStmt`, its
+  variables without those of the deadline); transition deadlines and clock resets produce nothing. Before (37317e6):
+  only for a model with a module; elsewhere RC2Z stopped ("The 'no null' constraint is violated") at a timed
+  condition and left `wait`, `#C` and deadline statements out (GENERATOR_ERROR_missing_action); `sinceEntry` was not
+  recognised at all. The variables of an ignored condition are still read at the head of Trans, as in the CSP-M
+  (`transitionGuardVariables`, `CTransitionGenerator.xtend` lines 281-288, takes `usedV(t.condition)` of the
+  original condition). Tests: `robochart-models/regression-tests/timed/` (AG-dev).
+- Kind: as RoboTool (an abstraction of a timed model in the untimed semantics: behaviours that the timed semantics
+  excludes are included, e.g. a transition whose clock condition is false). A deadlock freedom result for such a
+  model is a result about this abstraction, not about the timed model.

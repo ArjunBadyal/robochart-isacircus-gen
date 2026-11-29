@@ -995,7 +995,9 @@ STATUS (29 Nov 2026): implemented on controller-layer (RC2Z.eol, HOL-CSP templat
   (SEMANTICS_DIFFERENCES 36). For operations: constants declared (ChemicalDetector's changeDirection); a call of a
   defined operation with arguments parenthesised (in a transition action it is the argument of assume; found with
   mod_op, missed by ctl_op, whose calls are in entry actions); in the Trans core such a call is abstracted to Skip,
-  since that theory has no operation processes (TO BE CONFIRMED by Fang).
+  since that theory has no operation processes (TO BE CONFIRMED by Fang; options compared in
+  docs/OPERATIONS_TRANS_CORE.md, 29 Nov 2026, decision pending). UPDATE 29 Nov 2026 (decision of Fang): the
+  expression marker, timed conditions and wait apply on every level, no longer only with a module (entry 36).
 - Verified (29 Nov 2026): mod1, mod_term, mod_op: GenAll; Isabelle (RC_HOL-CSP of AG-dev trigger-fqn-naming 8a1b63e):
   HOL-CSP and Trans core load, one locale each; FDR against RoboTool's CSP-M (AG-dev `controller-fdr/module/`): mod1
   (second run), mod_term, mod_op equal in T, F, FD both ways; A/B termination check (exception against option 2) equal;
@@ -1054,6 +1056,9 @@ Known limitations carried into the release (stage A, 1a):
    generator (share, terminate, aviol, gviol, SSTOP, assume, guar, the generated channel and paragraph names) and the
    keywords of HOL-CSP and Isabelle (not checked today; since NN only the generator's own bound variables are
    protected: x__a, y__a, n__id, value__v, b__a, Q__a, P__a; field and constructor names are quoted).
+   DONE 29 Nov 2026 (ModelChecks, ReservedNames; docs/RESERVED_NAMES.md; tests AG-dev
+   `robochart-models/regression-tests/checks/`). The keyword check applies to the names printed bare (types,
+   literals, functions), so that the regression models with an event `done` (c5) and an operation `o` (c7) pass.
 3. Step 4 (before the merge): add ChemicalDetector's MicroController to the regression
    (`RoboChart2Circus_development_repo/ChemicalDetector-autonomous8_GA_corrected/MicroController.rct`, the project of
    the ITP GasAnalysis configuration itp_gas_a8; `opref op_ref0 = changeDirection`): GenAll, loads, and an FDR

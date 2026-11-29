@@ -19,6 +19,7 @@ import org.eclipse.epsilon.egl.EgxModule;
 import org.eclipse.epsilon.emc.emf.EmfModel;
 import org.eclipse.epsilon.emc.emf.InMemoryEmfModel;
 
+import circus.robocalc.robochart.epsilon.isacircus.loader.ModelChecks;
 import circus.robocalc.robochart.epsilon.isacircus.loader.RctLoader;
 import circus.robocalc.robochart.epsilon.isacircus.loader.RuntimeResourceSets;
 import circus.robocalc.robochart.epsilon.isacircus.m2t.PartialOutput;
@@ -53,6 +54,11 @@ import org.eclipse.epsilon.eol.dt.ExtensionPointToolNativeTypeDelegate;
  *   text generated so far, under its usual file name, with INCOMPLETE at the beginning and GENERATOR ERROR (and
  *   an ML command that stops Isabelle there) at the end; the other templates still run. The failures are
  *   reported by a dialog and in the log. A failure of Step 1 still stops before Step 2.
+ *
+ *   Before Step 1 (29 Nov 2026, ModelChecks): RoboTool's checks of every file read (syntax, linking, the RoboChart
+ *   validator, as the editor) and the reserved names of the generator (docs/RESERVED_NAMES.md). With an error,
+ *   nothing is generated: the errors (file, line, message) are listed in a dialog and in the console, and the user
+ *   is asked to fix them in RoboTool. Warnings only: they go to the console and the generation goes on.
  */
 public class CompileToIsaCircusHandler extends AbstractHandler implements IRunnableWithProgress {
 
@@ -172,9 +178,11 @@ public class CompileToIsaCircusHandler extends AbstractHandler implements IRunna
         // bundle circus.robocalc.robochart.textual (a runtime dependency NOT declared in MANIFEST.MF, because the
         // Tycho build cannot resolve that bundle from the update sites of the pom); see its class comment.
         final RctLoader.Result loaded;
+        RuntimeResourceSets sets = null;
         try {
             java.io.File projectRoot = inputFile.getProject().getLocation().toFile();
-            loaded = new RctLoader(new RuntimeResourceSets(), false)
+            sets = new RuntimeResourceSets();
+            loaded = new RctLoader(sets, false)
                 .load(new java.io.File(rctAbsPath), projectRoot, RctLoader.Mode.CLOSURE);
         } catch (IllegalStateException e) {
             // RuntimeResourceSets: the RoboChart textual bundle (runtime dependency, loaded by name) is missing,
@@ -190,14 +198,30 @@ public class CompileToIsaCircusHandler extends AbstractHandler implements IRunna
             });
             return;
         } catch (RctLoader.LoadException e) {
-            final String msg = e.getMessage();
-            CompileLog.error("loading failed: " + msg, e);
+            CompileLog.error("loading failed: " + e.getMessage(), e);
+            // the selected file alone through RoboTool's checks (29 Nov 2026), so that the errors are listed with
+            // their lines
+            String listed = "";
+            if (sets != null) {
+                try {
+                    ModelChecks.Report r = ModelChecks.checkAlone(sets, new java.io.File(rctAbsPath),
+                        inputFile.getProject().getLocation().toFile());
+                    for (ModelChecks.Problem p : r.errors) CompileLog.error("model check: " + p, null);
+                    for (ModelChecks.Problem p : r.warnings) CompileLog.warning("model check: " + p);
+                    listed = r.text(30);
+                } catch (RuntimeException ce) {
+                    CompileLog.error("model check of " + inputFile.getName() + " failed: " + ce, ce);
+                }
+            }
+            final String msg = e.getMessage() + (listed.isEmpty() ? "" : "\n\nErrors of " + inputFile.getName()
+                + ":\n" + listed);
             monitor.done();
             org.eclipse.swt.widgets.Display.getDefault().asyncExec(() -> {
                 org.eclipse.jface.dialogs.MessageDialog.openWarning(
                     org.eclipse.swt.widgets.Display.getDefault().getActiveShell(),
                     "Unresolved references in the RoboChart model",
-                    "The compilation could not be completed.\n\n" + msg);
+                    "The compilation could not be completed. Please fix the model in RoboTool and generate"
+                        + " again.\n\n" + msg);
             });
             return;
         } catch (java.io.IOException e) {
@@ -221,6 +245,37 @@ public class CompileToIsaCircusHandler extends AbstractHandler implements IRunna
         for (String w : loaded.warnings) {
             CompileLog.warning(w);
         }
+
+        // ── Checks before the generation (29 Nov 2026, ModelChecks) ─────────
+        monitor.subTask("Checking the model");
+        final ModelChecks.Report report;
+        try {
+            report = ModelChecks.check(sets, loaded.loadedFiles, inputFile.getProject().getLocation().toFile(),
+                new java.io.File(rctAbsPath));
+        } catch (RuntimeException e) {
+            CompileLog.error("model check failed: " + e, e);
+            throw new InvocationTargetException(e, "The model check failed: " + e);
+        }
+        for (ModelChecks.Problem p : report.errors) CompileLog.error("model check: " + p, null);
+        for (ModelChecks.Problem p : report.warnings) CompileLog.warning("model check: " + p);
+        if (report.hasErrors()) {
+            CompileLog.error("generation refused: " + report.errors.size() + " error(s) in "
+                + String.join(" ", report.checkedFiles), null);
+            final String list = report.text(30);
+            final int count = report.errors.size();
+            monitor.done();
+            org.eclipse.swt.widgets.Display.getDefault().asyncExec(() -> {
+                org.eclipse.jface.dialogs.MessageDialog.openError(
+                    org.eclipse.swt.widgets.Display.getDefault().getActiveShell(),
+                    "The RoboChart model has errors",
+                    "Nothing was generated: the model has " + count + " error(s). Please fix them in RoboTool"
+                        + " (the editor marks RoboTool's own errors; names reserved by the generator are listed in"
+                        + " docs/RESERVED_NAMES.md of the generator) and generate again.\n\n" + list);
+            });
+            return;
+        }
+        CompileLog.info("model check: no errors, " + report.warnings.size() + " warning(s) ("
+            + String.join(" ", report.checkedFiles) + ")");
         // The RC model gets the RoboChart package explicitly (precaution, 5 Nov 2026): without packages,
         // InMemoryEmfModel replaces the empty package registry of the resource set by the global one and looks
         // RC!X up by name in every registered metamodel (findAny); several RoboTool metamodels (Circus, PRISM,

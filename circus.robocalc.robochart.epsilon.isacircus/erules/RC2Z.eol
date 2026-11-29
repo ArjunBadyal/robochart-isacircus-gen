@@ -277,6 +277,19 @@ Skip (as RoboTool's untimed semantics). Also, for operations (CONTROLLER_PLAN 9.
 declared (declareConstants). Templates (not EOL): a call stm_op_<FQN> with arguments parenthesised; in the Trans core
 abstracted to Skip. Output of models without a module: unchanged against d6f29ae, except the parentheses in models
 calling a defined operation with arguments (c7 and the operation tests).
+
+29 Nov 2026, branch controller-layer (Fang)
+Timed constructs on every level (decision of Fang, 29 Nov 2026; docs/SEMANTICS_DIFFERENCES.md entry 36), as RoboTool's
+untimed CSP-M (comp/untimed, a6412b4): a transition condition with since(C) or sinceEntry(S) (ClockExp,
+StateClockExp; before, StateClockExp was not recognised) is ignored as a whole, with a warning; wait and a clock reset
+#C are Skip; a statement with a deadline is its statement (as ParStmt; usedVariables and vars without the deadline; before, vars failed on it: "Method 'vars' not found"); transition deadlines and clock resets stay
+ignored. The marker GENERATOR_ERROR_expression_<kind> for an untranslated expression on every level; CC
+(userPreconditionGuard) recognises it (hasExprMarker), so that an untranslated precondition still gives
+GENERATOR_ERROR_untranslated_precondition_<f> (before, the marker hid the undefined result that CC tests: c9b). The
+gate modelHasModule() is removed from these four places.
+Not in EOL, same commit: checks before generation (Fang's point 3; Java: loader/ModelChecks, ReservedNames,
+IsabelleKeywords; plugin handler and dev-tools GenAll): RoboTool's checks of every loaded file (syntax, linking,
+RoboChart validator) and the reserved names (docs/RESERVED_NAMES.md); an error refuses the generation.
 ******************************/
 
 
@@ -3450,7 +3463,9 @@ operation usedVariablesModel(stmt:RC!Statement):Set<Variable>{
 //		varSet = usedVariables(stmt.stmt);
 //	} else
 	if(stmt.instanceOf(RC!TimedStatement)){
-		varSet = usedVariables(stmt.stmt).includingAll(usedVariables(stmt.deadline));
+		//29 Nov 2026: the deadline is ignored in the untimed semantics (as RoboTool's CSP-M), so only the variables
+		//of the statement, as for ParStmt; before, also those of the deadline (timed Chapter 4 Rule 100)
+		varSet = usedVariables(stmt.stmt);
 	} else
 	{//SeqStatement falls in this case
 	}
@@ -4860,7 +4875,9 @@ operation vars(stmt: RC!Statement):Set<String>{
 	} else
 	
 	if(stmt.instanceOf(RC!TimedStatement)){
-		varset = vars(stmt.stmt).includingAll(vars(stmt.deadline));
+		//29 Nov 2026: the deadline is ignored in the untimed semantics (entry 36); before, vars was applied to the
+		//deadline, an expression, for which there is no vars operation ("Method 'vars' not found", tm_stm)
+		varset = vars(stmt.stmt);
 	}
 		
 	return varset;
@@ -5449,7 +5466,9 @@ operation usedVariables(stmt:RC!Statement):Set<String>{
 		varSet = usedVariables(stmt.stmt);
 	} else
 	if(stmt.instanceOf(RC!TimedStatement)){
-		varSet = usedVariables(stmt.stmt).includingAll(usedVariables(stmt.deadline));
+		//29 Nov 2026: the deadline is ignored in the untimed semantics (as RoboTool's CSP-M), so only the variables
+		//of the statement, as for ParStmt; before, also those of the deadline (timed Chapter 4 Rule 100)
+		varSet = usedVariables(stmt.stmt);
 	} else
 	{
 	}
@@ -6123,13 +6142,15 @@ operation absorbReferencedResources(){
 /* 29 Nov 2026 (found with ChemicalDetector's Movement): a transition condition with a timed expression (ClockExp:
    since(C), ...) is ignored, as RoboTool's untimed semantics does (its validator: "A transition condition in <m> uses
    timed expressions. In the untimed semantics, the whole condition is ignored."), with a warning (timedNotes). Before,
-   RC2Z stopped ("The 'no null' constraint is violated"). Only for a model with a module (modelHasModule); otherwise, and
-   without timed expressions: condition != null, as before. */
+   RC2Z stopped ("The 'no null' constraint is violated"). On every level since 29 Nov 2026 (decision of Fang; before,
+   only for a model with a module). RoboTool: CTransitionGenerator.xtend line 50 (compileTransitionCondition: true when
+   isClockExp, CGeneratorUtils.xtend lines 714-778, which counts ClockExp and StateClockExp); the warning is that of
+   RoboTool's validator (timedConditionInUntimedSemantics). */
 operation RC!Transition hasUntimedCondition(): Boolean{
 	if(self.condition = null){
 		return false;
 	}
-	if(modelHasModule() and hasTimedExpr(self.condition)){
+	if(hasTimedExpr(self.condition)){
 		var note = "A transition condition of " + self.eContainer().name + " (from " + self.source.name + ") uses timed expressions; it is ignored, as in RoboTool's untimed semantics.";
 		if(not timedNotes().includes(note)){
 			timedNotes().add(note);
@@ -6139,19 +6160,20 @@ operation RC!Transition hasUntimedCondition(): Boolean{
 	return true;
 }
 
-//the three additions found with the real module models (29 Nov 2026: the expression marker, timed conditions, wait)
-//are gated on a module in the model, as every change of the module level (CONTROLLER_PLAN 9.3)
+//true for a model with a module; since 29 Nov 2026 no longer used for the expression marker, timed conditions and
+//wait (decision of Fang: the same on every level)
 @cached
 operation modelHasModule(): Boolean{
 	return RC!RCModule.all().size() > 0;
 }
 
+//since(C) is a ClockExp, sinceEntry(S) a StateClockExp (not a subclass of ClockExp; recognised since 29 Nov 2026)
 operation hasTimedExpr(e: Any): Boolean{
-	if(e.isKindOf(RC!ClockExp)){
+	if(e.isKindOf(RC!ClockExp) or e.isKindOf(RC!StateClockExp)){
 		return true;
 	}
 	for(x in e.eAllContents()){
-		if(x.isKindOf(RC!ClockExp)){
+		if(x.isKindOf(RC!ClockExp) or x.isKindOf(RC!StateClockExp)){
 			return true;
 		}
 	}
@@ -7596,9 +7618,19 @@ operation RC!Statement createStmtAsAction(): Z!CircusAction{
 	}
 	//29 Nov 2026 (found with ChemicalDetector's Movement): wait(t) is Skip, as RoboTool's untimed CSP-M (in Movement:
 	//"...CALL__changeDirection(...));SKIP ;"). Before, no action was made (GENERATOR_ERROR_missing_action marker).
-	//Only for a model with a module (modelHasModule), as all changes of the module level.
-	if(self.instanceOf(RC!Wait) and modelHasModule()){
+	//On every level since 29 Nov 2026 (decision of Fang). RoboTool: CStatementGenerator.xtend lines 278-280.
+	if(self.instanceOf(RC!Wait)){
 		return createSkipAction();
+	} else
+	//a clock reset #C is Skip, a statement with a deadline is its statement (deadline ignored), as RoboTool's untimed
+	//CSP-M (CStatementGenerator.xtend lines 282-284 and 264-266) (29 Nov 2026). Before, no action was made.
+	if(self.instanceOf(RC!ClockReset)){
+		return createSkipAction();
+	} else
+	if(self.instanceOf(RC!TimedStatement)){
+		//the statement without its own context: the context (the reads of usedVariables(s.stmt)) is that of the
+		//TimedStatement (Rule 65), so each variable is read once, as in RoboTool's CSP-M
+		return self.stmt.createStmtAsAction();
 	} else
 	{}
 }
@@ -7701,7 +7733,9 @@ operation RC!CallExp userPreconditionGuard(): Any{
 	var precond = null;
 	for(p in pres){
 		var e = self.substitutedPrecondition(p).createExpr();
-		if(e.isUndefined()){
+		//29 Nov 2026: an untranslated part is now the marker GENERATOR_ERROR_expression_<kind> (createExpr), not
+		//an undefined result; both give the precondition marker, as before
+		if(e.isUndefined() or hasExprMarker(e)){
 			//createExpr has no case for the expression (e.g. exists, forall, lambda, set comprehension: not translated
 			//anywhere by this generator); the marker as the guard, so that Isabelle stops here instead of the guard
 			//being lost (22 Nov 2026; before the fix of CC such a guard was not checked)
@@ -7716,6 +7750,24 @@ operation RC!CallExp userPreconditionGuard(): Any{
 		}
 	}
 	return precond;
+}
+
+//true if the Z expression e is or contains the marker GENERATOR_ERROR_expression_<kind> of createExpr (29 Nov 2026)
+operation hasExprMarker(e: Any): Boolean{
+	if(isExprMarker(e)){
+		return true;
+	}
+	for(x in e.eAllContents()){
+		if(isExprMarker(x)){
+			return true;
+		}
+	}
+	return false;
+}
+
+operation isExprMarker(x: Any): Boolean{
+	return x.isKindOf(Z!RefExpr) and x.name.isDefined() and x.name.word.isDefined()
+		and x.name.word.startsWith("GENERATOR_ERROR_expression_");
 }
 
 //Generator issue CC (22 Nov 2026): a copy of the precondition pre of the function called by self with the arguments
@@ -9051,9 +9103,9 @@ operation RC!Expression createExpr():Z!Expr{
 	//Isabelle stops at the marker. Before, createExpr returned nothing and RC2Z stopped with "The 'no null'
 	//constraint is violated" far from the cause (ScrewDetection_module: a SetComp argument of filter). A model whose
 	//expressions are all translated never reaches this line.
-	//Only for a model with a module (modelHasModule): elsewhere "nothing" is still the signal of an untranslated
-	//expression (CC uses it for the preconditions: GENERATOR_ERROR_untranslated_precondition_<f>, c9b).
-	if(not self.isTypeOf(RC!ArrayExp) and modelHasModule()){
+	//On every level since 29 Nov 2026 (decision of Fang; before, only with a module, because CC tested the undefined
+	//result for its precondition marker; CC now also recognises this marker, hasExprMarker).
+	if(not self.isTypeOf(RC!ArrayExp)){
 		return generatorErrorMarker("expression", self.eClass().name).createRefExpr(false,false);
 	}
 	//TO DO

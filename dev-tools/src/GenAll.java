@@ -11,6 +11,7 @@ import org.eclipse.epsilon.egl.*;
 import org.eclipse.epsilon.eol.execute.context.Variable;
 import org.eclipse.xtext.resource.XtextResourceSet;
 import circus.robocalc.robochart.textual.RoboChartStandaloneSetup;
+import circus.robocalc.robochart.epsilon.isacircus.loader.ModelChecks;
 import circus.robocalc.robochart.epsilon.isacircus.loader.RctLoader;
 import circus.robocalc.robochart.epsilon.isacircus.m2t.GeneratorNotes;
 import circus.robocalc.robochart.epsilon.isacircus.m2t.PartialOutput;
@@ -19,7 +20,7 @@ import circus.robocalc.robochart.epsilon.isacircus.m2t.PartialOutput;
  * Generates the HOL-CSP theory of a .rct without RoboTool: RctLoader (cross-file references resolved),
  * RC2Z.eol, then circusM2T_HOLCSP.egl, as the plugin does.
  * usage: GenAll <file.rct> <project root> <erules dir> <circus_metamodel.ecore> <out dir> <tag> [closure|all|single]
- *               [extra=<dir>] [rcpkg]
+ *               [extra=<dir>] [rcpkg] [nocheck]
  * extra=<dir>: register every .ecore of <dir> in the global EPackage registry first (RoboTool registers all its
  * metamodels; PRISM, physmod, ... have classes with RoboChart's names). rcpkg: create the RC model with the
  * RoboChart package (as the plugin does since the fix); without it the model looks classes up in the global
@@ -29,11 +30,17 @@ import circus.robocalc.robochart.epsilon.isacircus.m2t.PartialOutput;
  * Writes <out>/<base>_circus.model and <out>/HOLCSP_<base>_<tag>.thy (theory HOLCSP_<base>_<tag>); with
  * alltemplates also IsaCircus_enriched_<base>_<tag>.thy and HOLCSP_trans_core_<base>_<tag>.thy. A template that
  * fails writes its partial output (PartialOutput) and the exit code is 2; a failure of RC2Z stops as before.
+ * Before the generation (29 Nov 2026, as the plugin): ModelChecks, RoboTool's checks of every loaded file (syntax,
+ * linking, RoboChart validator) and the reserved names (docs/RESERVED_NAMES.md). Errors: printed as
+ * "CHECK ERROR <file>:<line> <message>", nothing is generated, exit code 3; warnings: printed, the generation goes
+ * on. A model that RctLoader cannot load (unresolved references) is checked alone, the errors printed, exit code 3.
+ * nocheck: skip the checks (development tests only, e.g. the deliberately invalid op_param_assign).
  */
 public class GenAll {
   public static void main(String[] a) throws Exception {
     com.google.inject.Injector inj = new RoboChartStandaloneSetup().createInjectorAndDoEMFRegistration();
-    RctLoader loader = new RctLoader(() -> inj.getInstance(XtextResourceSet.class), false);
+    java.util.function.Supplier<ResourceSet> sets = () -> inj.getInstance(XtextResourceSet.class);
+    RctLoader loader = new RctLoader(sets, false);
     java.util.List<String> opts = java.util.Arrays.asList(a).subList(Math.min(6, a.length), a.length);
     String modeArg = opts.contains("all") ? "all" : opts.contains("single") ? "single" : "closure";
     for (String o : opts) if (o.startsWith("extra=")) {
@@ -58,10 +65,23 @@ public class GenAll {
       alone.getResources().add(selected);
       selected.getContents().addAll(r.getContents());
       System.out.println("single: " + rct.getName() + " alone");
+      if (!opts.contains("nocheck")) checkOrExit(ModelChecks.checkAlone(sets, rct, new File(a[1])));
     } else {
-      RctLoader.Result lr = loader.load(rct, new File(a[1]), modeArg.equals("all") ? RctLoader.Mode.ALL : RctLoader.Mode.CLOSURE);
+      RctLoader.Result lr;
+      try {
+        lr = loader.load(rct, new File(a[1]), modeArg.equals("all") ? RctLoader.Mode.ALL : RctLoader.Mode.CLOSURE);
+      } catch (RctLoader.LoadException e) {
+        System.out.println("CHECK ERROR loading: " + e.getMessage().replace("\n", " "));
+        if (!opts.contains("nocheck")) checkOrExit(ModelChecks.checkAlone(sets, rct, new File(a[1])));
+        throw e;
+      }
       for (String l : lr.log) if (!l.startsWith("reference ")) System.out.println(l);
       for (String w : lr.warnings) System.out.println("WARNING " + w);
+      if (opts.contains("nocheck")) {
+        System.out.println("CHECK skipped (nocheck)");
+      } else {
+        checkOrExit(ModelChecks.check(sets, lr.loadedFiles, new File(a[1]), rct));
+      }
       selected = lr.resource;
     }
     String base = rct.getName().replace(".rct", "");
@@ -129,5 +149,17 @@ public class GenAll {
       Files.writeString(f, text);
     }
     if (failed > 0) System.exit(2);
+  }
+
+  /** Prints the problems of the checks; with errors, stops with exit code 3 before anything is generated. */
+  static void checkOrExit(ModelChecks.Report r) {
+    for (ModelChecks.Problem p : r.errors) System.out.println("CHECK " + p);
+    for (ModelChecks.Problem p : r.warnings) System.out.println("CHECK " + p);
+    if (r.hasErrors()) {
+      System.out.println("CHECK REFUSED: " + r.errors.size() + " error(s) in " + String.join(" ", r.checkedFiles)
+        + "; nothing generated (fix the model in RoboTool; nocheck skips the checks)");
+      System.exit(3);
+    }
+    System.out.println("CHECK OK (" + String.join(" ", r.checkedFiles) + "; " + r.warnings.size() + " warning(s))");
   }
 }

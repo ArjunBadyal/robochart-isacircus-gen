@@ -10,7 +10,7 @@ plugin (`circus.robocalc.robochart.epsilon.isacircus.loader.RctLoader`, in the p
 | Tool | Arguments | What it does |
 |---|---|---|
 | `LoadRct` | `<file.rct> <project root> [closure\|all]` | loads the model with `RctLoader`; prints how the files were chosen (closure, folder or project fallback), the files read, the event references of the selected file, and ambiguity warnings |
-| `GenAll` | `<file.rct> <project root> <erules dir> <circus_metamodel.ecore> <out dir> <tag> [closure\|all\|single] [extra=<dir>] [rcpkg] [alltemplates]` | runs `RC2Z.eol` and `circusM2T_HOLCSP.egl` as the plugin does; writes `<out>/<base>_circus.model` and `<out>/HOLCSP_<base>_<tag>.thy` (theory name `HOLCSP_<base>_<tag>`). `single` loads the selected file alone (the plugin's former behaviour) |
+| `GenAll` | `<file.rct> <project root> <erules dir> <circus_metamodel.ecore> <out dir> <tag> [closure\|all\|single] [extra=<dir>] [rcpkg] [alltemplates] [nocheck]` | runs `RC2Z.eol` and `circusM2T_HOLCSP.egl` as the plugin does; writes `<out>/<base>_circus.model` and `<out>/HOLCSP_<base>_<tag>.thy` (theory name `HOLCSP_<base>_<tag>`). `single` loads the selected file alone (the plugin's former behaviour). Before the generation (29 Nov 2026), as the plugin: RoboTool's checks and the reserved names (`docs/RESERVED_NAMES.md`); a refused model prints `CHECK ERROR <file>:<line> <message>` and exits with code 3; `nocheck` skips the checks (development tests only) |
 | `ParseCheck` | `<file.eol\|file.egl>...` | parses the files with the Epsilon engine and prints the parse problems |
 
 `GenAll` options: `extra=<dir>` registers every `.ecore` of `<dir>` in the global EPackage registry before running
