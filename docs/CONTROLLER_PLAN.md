@@ -1045,6 +1045,8 @@ Known limitations carried into the release (stage A, 1a):
 - an assumption followed by a sequential composition needs the manual edits E1/G3/G4;
 - SEMANTICS_DIFFERENCES 22 and 23 open, 25 to be filed as a GitHub issue;
 - the IsaCircus controller has never been loaded.
+- asynchronous connections inside a controller: no buffer is generated, `_async` has no effect there; one-to-many
+  connections are not supported (to do 4 of 9.5).
 
 ### 9.5 To do (recorded 28 Nov 2026)
 
@@ -1063,6 +1065,17 @@ Known limitations carried into the release (stage A, 1a):
    (`RoboChart2Circus_development_repo/ChemicalDetector-autonomous8_GA_corrected/MicroController.rct`, the project of
    the ITP GasAnalysis configuration itp_gas_a8; `opref op_ref0 = changeDirection`): GenAll, loads, and an FDR
    comparison if its CSP-M type-checks.
+4. Asynchronous and one-to-many connections (recorded 29 Nov 2026, Fang; NOT NOW). Alvaro (email of 6 Nov 2026)
+   allowed asynchronous connections between state machines on the `one-to-many` branch of robochart-textual and is
+   working on the semantics of one-to-many connections; neither is merged into master. The generator does not
+   generate buffers at the controller level, so `_async` has no effect there. When Alvaro's semantics and RoboTool's
+   CSP-M are released, add the asynchronous connections of the controller level and the one-to-many connections
+   (controller and module level) following the CSP-M. What the generator produces for one-to-many connections today
+   (cea6889, checked on agri-robot-demonstrator `one-to-many`): the controller level is refused by the checks
+   (RoboTool's validator: "already has a connection"); the module level is accepted and silently wrong (the buffers of
+   one source are interleaved, so each output reaches one target only); with `nocheck` the controller level is
+   silently wrong too (many-to-one renaming of the machines' events, machines interleaved). Details:
+   claude-context `robochart-isacircus-gen/reports/2026-11-29-one-to-many.md`.
 
 Draft of the RoboTool issue (English):
 
