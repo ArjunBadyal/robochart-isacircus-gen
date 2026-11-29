@@ -37,3 +37,18 @@ An expression that the generator does not translate (e.g. a set comprehension) i
 `GENERATOR_ERROR_expression_<kind>` on every level (Isabelle stops there, with the kind in the name), instead of
 stopping the generation; an untranslated precondition of a function still gives
 `GENERATOR_ERROR_untranslated_precondition_<f>`.
+
+## Fixed: models whose definitions are in other files (HH)
+
+A model that uses definitions of other files (an interface, a record or enumeration type, a state machine referenced
+by a controller) is now translated with the definitions it references, and only with those. Before, the referenced
+files were absorbed only for a model with a module, so such a model stopped in M2M ("Called feature 'name' on
+undefined object", "Called method 'FQN' on undefined object"): a state machine requiring an interface of another
+file with a variable without initial value; a variable of a record type of another file whose field type is in a
+third file (AgriRobot UVCController.rct, Controller.rct); a controller whose state machines are all in another file
+(AgriRobot Modeswitcher.rct). And in a model with a module, the types and functions of every absorbed file were
+declared, used or not. The output of models without references to other files is unchanged.
+
+Known limitations: required constants of a state machine without controller are still not declared (JJ; e.g. the
+LRE models of the ITP paper: they now generate; loading them needs the fix of JJ). A model with very many channels may
+not load in Isabelle on a machine with 15 GB (AgriRobot.rct, 996 channel constructors: killed by the OOM killer).

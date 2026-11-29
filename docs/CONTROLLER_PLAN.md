@@ -1039,7 +1039,13 @@ What the existing IsaCircus plugin will see, to be listed for Arjun:
 Known limitations carried into the release (stage A, 1a):
 - one controller per model (defect 10);
 - two references to one definition: supported, test pending;
-- set-typed variables (BB), HH, JJ;
+- set-typed variables (BB), JJ (required constants of a machine without controller are not declared; found again
+  on the ITP LRE models itp_lre, itp_lre2d: they generate since the HH fix; loading needs the fix of JJ, fixrec
+  of Trans stops on the undeclared StaticObsDist, MinSafeDist). HH FIXED 29 Nov 2026 (fix (a), change record in RC2Z.eol; tests AG-dev
+  `robochart-models/regression-tests/hh/`);
+- a model with many channels may not load on a 15 GB machine: AgriRobot.rct (module, 996 constructors of
+  `chan_event`) generates, Isabelle is killed by the OOM killer at the typerep instance of `chan_event` (peak about
+  10.7 GB); checked for generation only;
 - toolkit functions and quantifiers;
 - the precondition guards are provisional;
 - an assumption followed by a sequential composition needs the manual edits E1/G3/G4;

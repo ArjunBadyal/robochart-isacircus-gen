@@ -290,6 +290,20 @@ gate modelHasModule() is removed from these four places.
 Not in EOL, same commit: checks before generation (Fang's point 3; Java: loader/ModelChecks, ReservedNames,
 IsabelleKeywords; plugin handler and dev-tools GenAll): RoboTool's checks of every loaded file (syntax, linking,
 RoboChart validator) and the reserved names (docs/RESERVED_NAMES.md); an error refuses the generation.
+
+29 Nov 2026, branch controller-layer (Fang)
+Issue HH, fix (a) (report claude-context robochart-isacircus-gen/reports/2026-11-29-HH-AgriRobot-step1.md, Section 2):
+absorbReferencedResources is called for every model, rooted at the resource of the selected file (before: only with a
+module, rooted at the module), after selectedPackage has fixed the package of the selected file (before: the first
+non-toolkit package of RC!RCPackage.all(), chosen after the absorption). The translation loops (modules, controllers,
+machines; the ActionParas of a machine alone) use selModules, selControllers, selMachines (inSelectedFile); the seeds of
+typeDeclsToTranslate and importedFunctionsToTranslate and the controllers of nopsDefs are translatedContents (the
+selected file and the definitions it reaches through sref, cref, opref, rref) instead of RC.allContents() /
+RC!ControllerDef.all(); checkNoUnresolvedProxies also runs after the absorption. FQNllLocalVariables still runs on every
+StateMachineDef and OperationDef (absorbed ones included). Lookups unchanged. Fixes: a record type of another file
+whose field types are in a third file (AgriRobot UVCController.rct, Controller.rct: "Called feature 'name' on undefined
+object" in defaultValueAsZExpr) and a controller whose machines are all in other files (AgriRobot Modeswitcher.rct:
+"Called method 'FQN' on undefined object", tevent_str).
 ******************************/
 
 
@@ -356,16 +370,17 @@ TBD: Rule 55 and Rule 68
 //The plugin loads the files the model depends on (RctLoader); stop here if anything is still unresolved.
 checkNoUnresolvedProxies();
 
-//Module level (29 Nov 2026, decision 5): see absorbReferencedResources. Only for a model with a module.
-if(RC!RCModule.all().size() > 0){
-	absorbReferencedResources();
-}
+//Issue HH (29 Nov 2026, fix (a) of Fang): the package of the selected file is fixed BEFORE the absorption (RC holds
+//the selected file alone at this point, RctLoader), and the referenced resources are absorbed for every model, with
+//the selected file's resource as the root; see selectedPackage, inSelectedFile, absorbReferencedResources. The
+//translation loops and the seeds of the types and functions to declare are restricted to the selected file (and to
+//the definitions it reaches through sref, cref, opref, rref: translatedContents).
+selectedPackage();
+absorbReferencedResources();
+//the absorbed resources may contain references that the selected file alone did not reach
+checkNoUnresolvedProxies();
 
-//var pkg =  RC!RCPackage.all().selectOne(p|p.name = "Chemical");
-RC!RCPackage.all().println();
-var pkgs =  RC!RCPackage.all().select(p|p.name != "relation_toolkit" and p.name != "function_toolkit" and p.name != "sequence_toolkit" and p.name != "set_toolkit" and p.name != "core");
-pkgs.println();
-var pkg =  RC!RCPackage.all().selectOne(p|p.name != "relation_toolkit" and p.name != "function_toolkit" and p.name != "sequence_toolkit" and p.name != "set_toolkit" and p.name != "core");
+var pkg = selectedPackage();
 pkg.println();
 pkg.name.isDefined().println();
 pkg.isDefined().println();
@@ -460,21 +475,23 @@ for(op in RC!OperationDef.all()){
 }
 
 //To consider different configuration of the RoboChart models which can be a module, or controller, or just a stm.
-if(RC!RCModule.all().size()>0){
+//HH (29 Nov 2026): only the modules, controllers and machines of the selected file are translated (the absorbed
+//resources are there only for the lookups)
+if(selModules().size()>0){
 	"line 165, createModuleAsProcessPara(m) is run".println();
-	for(m in RC!RCModule.all()){
+	for(m in selModules()){
 		createModuleAsProcessPara(m);
 	}
-} else 
-if(RC!ControllerDef.all().size()>0){
+} else
+if(selControllers().size()>0){
 	"line 171, createControllerAsProcessPara(c) is run".println();
-	for(c in RC!ControllerDef.all()){
+	for(c in selControllers()){
 		createControllerAsProcessPara(c);
 	}
 } else
-if(RC!StateMachineDef.all().size()>0){
+if(selMachines().size()>0){
 	"line 177, createStateMachineDefAsActionPara(stm) is run".println();
-	for(stm in RC!StateMachineDef.all()){
+	for(stm in selMachines()){
 		createStateMachineDefAsActionPara(stm);
 	}
 }
@@ -548,7 +565,7 @@ for(p in Z!Para.all().select(p|p.instanceOf(Z!ChannelSetPara) or
 
 
 //To consider different configuration of the RoboChart models which can be a module, or controller, or just a stm.
-if(RC!RCModule.all().size() = 0 and RC!ControllerDef.all().size() = 0 and RC!StateMachineDef.all().size() > 0){
+if(selModules().size() = 0 and selControllers().size() = 0 and selMachines().size() > 0){
 	for(p in Z!Para.all().select(p|p.instanceOf(Z!ActionPara))){
 		zsect.addPara2ZSect(p);	
 	}
@@ -681,7 +698,8 @@ operation typeDeclsToTranslate(pkg: RC!RCPackage): Sequence{
 	var imported = new Sequence;
 	var visited = new Set;
 	var queue = new Sequence;
-	for(o in RC.allContents()){ visited.add(o); queue.add(o); }
+	//HH (29 Nov 2026): the seed is what is translated (translatedContents), not every absorbed resource
+	for(o in translatedContents()){ visited.add(o); queue.add(o); }
 	var i = 0;
 	while(i < queue.size()){
 		var o = queue.at(i);
@@ -840,7 +858,8 @@ operation createFunctionDefsAsAxParas(pkg:RC!RCPackage): Sequence{
 operation importedFunctionsToTranslate(pkg: RC!RCPackage): Sequence{
 	var ordered = new Sequence;
 	var started = new Set;
-	for(o in RC.allContents()){
+	//HH (29 Nov 2026): the calls in what is translated (translatedContents), not in every absorbed resource
+	for(o in translatedContents()){
 		if(o.isKindOf(RC!CallExp)){
 			addCalledFunction(o, pkg, ordered, started);
 		}
@@ -2688,7 +2707,9 @@ operation Z!CircusAction opParamAction(params: Sequence): Z!ParamAction{
 @cached
 operation nopsDefs(): Map{
 	var m = new Map;
-	for(c in RC!ControllerDef.all()){
+	//HH (29 Nov 2026): the controllers that are translated (those of the selected file, or the definitions of the
+	//controller instances of its module), not every absorbed controller
+	for(c in translatedContents().select(x | x.isKindOf(RC!ControllerDef))){
 		for(o in c.lOperations){
 			var d = opDefOf(o);
 			if(d.isDefined() and d.nodes.size() > 0 and not m.containsKey(d.name)){
@@ -6108,9 +6129,15 @@ operation createFalsePred(): Z!FalsePred{
    RC!X.all() (FQN, nc, instController, ...). For a model with a module, the contents of every resource that the
    model references, transitively, are therefore moved into the model's resource (EMF keeps the references; nothing is
    copied), after the contents of the selected file, so that RC!X.all() sees them; the package of the generated
-   theory stays that of the selected file (the first one). Models without a module: not called. */
+   theory stays that of the selected file (the first one).
+   Issue HH (29 Nov 2026, fix (a) of Fang): called for EVERY model, with the resource of the selected file as the root
+   (before, only for a model with a module, rooted at its module). A controller whose machines are in other files
+   (Modeswitcher.rct of AgriRobot) or a record type of another file whose field types are in a third file
+   (UVCController.rct, Controller.rct: defaultValueAsZExpr, "Called feature 'name' on undefined object") needs the
+   other files in RC!X.all() too. What is translated is restricted to the selected file (selModules, selControllers,
+   selMachines, translatedContents); the lookups (FQN, nc, instController, ...) see everything. */
 operation absorbReferencedResources(){
-	var root = RC!RCModule.all().first().eResource();
+	var root = selectedPackage().eResource();
 	var seen = new Sequence;
 	seen.add(root);
 	var queue = new Sequence;
@@ -6139,6 +6166,74 @@ operation absorbReferencedResources(){
 	}
 }
 
+/* Issue HH (29 Nov 2026). The package of the selected file: the one RCPackage of RC before absorbReferencedResources
+   (RctLoader gives RC2Z the selected file alone). Called first before the absorption, so that the cached value is
+   that package; afterwards RC!RCPackage.all() also contains the absorbed packages. */
+@cached
+operation selectedPackage(): RC!RCPackage{
+	var ps = RC!RCPackage.all();
+	if(ps.size() <> 1){
+		throw "Generator: expected exactly one package in the selected file before the absorption of the referenced resources, found " + ps.size() + ".";
+	}
+	return ps.first();
+}
+
+//Issue HH: true iff o is in the selected file (its root container is the selected package; an absorbed object keeps
+//its own package as root container)
+operation inSelectedFile(o: Any): Boolean{
+	var r = o;
+	while(r.eContainer().isDefined()){
+		r = r.eContainer();
+	}
+	return r = selectedPackage();
+}
+
+//Issue HH: the modules, controllers and state machines of the selected file (what the translation loops translate)
+@cached
+operation selModules(): Sequence{
+	return RC!RCModule.all().select(x | inSelectedFile(x));
+}
+@cached
+operation selControllers(): Sequence{
+	return RC!ControllerDef.all().select(x | inSelectedFile(x));
+}
+@cached
+operation selMachines(): Sequence{
+	return RC!StateMachineDef.all().select(x | inSelectedFile(x));
+}
+
+/* Issue HH (29 Nov 2026). What is translated: the selected package and its contents, then, transitively and in the
+   order reached, each definition in another file that a reference of a translated element points to (sref
+   StateMachineRef, cref ControllerRef, opref OperationRef, rref RoboticPlatformRef: .ref) and its contents. The seed of
+   typeDeclsToTranslate and importedFunctionsToTranslate, and the controllers of nopsDefs. Before the absorption was
+   made for every model this was RC.allContents(): the selected file alone, or for a model with a module everything
+   absorbed. */
+@cached
+operation translatedContents(): Sequence{
+	var result = new Sequence;
+	var roots = new Sequence;
+	roots.add(selectedPackage());
+	var i = 0;
+	while(i < roots.size()){
+		var r = roots.at(i);
+		i = i + 1;
+		result.add(r);
+		var it = r.eAllContents();
+		while(it.hasNext()){
+			var o = it.next();
+			result.add(o);
+			if(o.isKindOf(RC!StateMachineRef) or o.isKindOf(RC!ControllerRef) or o.isKindOf(RC!OperationRef)
+				or o.isKindOf(RC!RoboticPlatformRef)){
+				var d = o.ref;
+				if(d.isDefined() and not inSelectedFile(d) and not roots.includes(d)){
+					roots.add(d);
+				}
+			}
+		}
+	}
+	return result;
+}
+
 /* 29 Nov 2026 (found with ChemicalDetector's Movement): a transition condition with a timed expression (ClockExp:
    since(C), ...) is ignored, as RoboTool's untimed semantics does (its validator: "A transition condition in <m> uses
    timed expressions. In the untimed semantics, the whole condition is ignored."), with a warning (timedNotes). Before,
@@ -6164,7 +6259,7 @@ operation RC!Transition hasUntimedCondition(): Boolean{
 //wait (decision of Fang: the same on every level)
 @cached
 operation modelHasModule(): Boolean{
-	return RC!RCModule.all().size() > 0;
+	return selModules().size() > 0;
 }
 
 //since(C) is a ClockExp, sinceEntry(S) a StateClockExp (not a subclass of ClockExp; recognised since 29 Nov 2026)
