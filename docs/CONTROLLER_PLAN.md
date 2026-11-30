@@ -254,7 +254,7 @@ From `CONTROLLER_MODULE_STATUS.md` Section 2.3, re-read on main f242344, plus th
 | 7 | the machines that require v are found by object identity (`requiredVariables(m).includes(v)`: the controller's Variable vs the interface's): the set is empty | ctrl_memory 2445 | match by name, as the CSP-M (`rvarsNames.contains(v.name)`) |
 | 8 | connections still point to the references (sref), `renamingMachine` compares with the clones: no renaming (c7) | replaceRef 1028-1060 (removal commented out), renamingMachine 2713-2740 | map each reference to its clone once (a Map in replaceRef) and compare connection ends through it; use the `cons` parameter (`c.connections`) instead of `RC!Connection.all()` (which takes the connections of every controller) |
 | 9 | OperationRef not cloned, defined operations not translated (c7 `opref o = Op`) | replaceRef; createControllerAsProcessPara loop over `c.lOperations` with `op.nodes.isDefined()` | resolve `OperationRef.ref`; Rule 27 fixrec `op_<FQN>`; a call statement of a machine in that controller calls `op_<FQN>\<cdot>args` (the manual's `nops`), others stay `<op>Call` |
-| 10 | Basic Process of a controller takes all ActionParas of the model | 2238-2246 | Section 2.3 (4) |
+| 10 | Basic Process of a controller takes all ActionParas of the model | 2238-2246 | Section 2.3 (4) (29 Nov 2026: IsaCircus output only, see Section 9.4) |
 | 11 | Rule 1: `var bufferSet;` used undefined; `createParallelProcess(evasyncs.` / `proc1,` parses as `evasyncs.proc1`; `memoryChannels.add` on a copy | createModuleAsProcessPara 1200-1256 | rewrite Rule 1 with the paragraphs of Section 2.1 |
 | 12 | Rule 14 adds `"teminate"` | composeControllers 1825 | `"terminate"` |
 | 13 | constants declared twice (controller and machine, `declareConstants` in Rule 19 and Rule 25) | 1066, 2127-, 2802- | declare once by name (Section 1.1); required constants of a top-level machine declared (JJ) |
@@ -430,7 +430,7 @@ matches by name (`gu.requiredVariables(...).map[x|x.name].contains(v.name)`, CMe
 | 7 | machines found by object identity (2445) | memory never writes to the machines (7.4) | the same | by name |
 | 8 | connections point to the references (replaceRef), `RC!Connection.all()` | renamings empty: connections lost (c7, ctl2) | the same (`cCompleteRenaming ({})`) | see replaceRef below |
 | 9 | operations: OperationRef not resolved, defined operations not translated | `CALL__Op(1)` (c7) calls no paragraph | the same (`Active_s0` line 133) | Rule 19 / issue R, below |
-| 10 | Basic Process takes all ActionParas (2238-2246) | only one controller works | with two controllers (module) wrong grouping | Section 2.3 |
+| 10 | Basic Process takes all ActionParas (2238-2246) | only one controller works | with two controllers (module) wrong grouping | Section 2.3 (29 Nov 2026: IsaCircus output only, see Section 9.4) |
 | 11 | Rule 1: `bufferSet` undefined, `evasyncs.proc1`, memoryChannels copy (1200-1256) | module with async connections: RC2Z fails or wrong process | the same | rewrite (Section 2.1) |
 | 12 | Rule 14 `"teminate"` (1825) | an undeclared name in the sync set of two controllers | the same | `terminate` |
 | 13 | constants declared twice (1066 in Rule 19 and Rule 25) | possible duplicate `consts` | the same | declare once |
@@ -1037,11 +1037,15 @@ What the existing IsaCircus plugin will see, to be listed for Arjun:
 - names with instance prefixes.
 
 Known limitations carried into the release (stage A, 1a):
-- one controller per model (defect 10);
+- defect 10, IsaCircus output only: with two or more controllers or a module the paragraphs are all in the
+  locale of the last controller. Checked 29 Nov 2026 (controller-layer e76aa1c): still holds, but ONLY for the IsaCircus output. Each controller_proc and module_proc BasicProcess takes `Z!ActionPara.all()`, and EMF containment moves each paragraph into the BasicProcess created last, so with two or more controllers (or a module) the locales of the earlier controllers are empty in `IsaCircus_*.thy` and the last one holds every paragraph (ModeControllers: the Logistics locale empty, Picking everything). The HOL-CSP and Trans-core templates collect the paragraphs of all BasicProcesses (circusM2T_HOLCSP.egl about 240-260), so their output is not affected (ModeControllers, mod_term, AgriRobot generate and the first two load). To be handled when the IsaCircus template is ported to the new repository.
 - two references to one definition: supported, test pending;
-- set-typed variables (BB), JJ (required constants of a machine without controller are not declared; found again
-  on the ITP LRE models itp_lre, itp_lre2d: they generate since the HH fix; loading needs the fix of JJ, fixrec
-  of Trans stops on the undeclared StaticObsDist, MinSafeDist). HH FIXED 29 Nov 2026 (fix (a), change record in RC2Z.eol; tests AG-dev
+- set-typed variables (BB). JJ FIXED 29 Nov 2026 (204b98e; the constants of the required interfaces of a state
+  machine are declared, once per name; itp_lre loads, itp_lre2d gets past Trans). QQ (not fixed, found 29 Nov 2026
+  with itp_lre2d): a required variable written by a node and read by a guard of a machine WITHOUT a composite state
+  gets `setL_v` in the write synchronisation of ncCoreBehaviour (Rule 41, pw /\ qr), but `setL_v` is declared only
+  when the machine has a composite state (OO), and the relation prints it without its value; Isabelle stops at the
+  fixrec of ncCoreBehaviour. HH FIXED 29 Nov 2026 (fix (a), change record in RC2Z.eol; tests AG-dev
   `robochart-models/regression-tests/hh/`);
 - a model with many channels may not load on a 15 GB machine: AgriRobot.rct (module, 996 constructors of
   `chan_event`) generates, Isabelle is killed by the OOM killer at the typerep instance of `chan_event` (peak about
