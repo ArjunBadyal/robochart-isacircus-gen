@@ -304,6 +304,13 @@ StateMachineDef and OperationDef (absorbed ones included). Lookups unchanged. Fi
 whose field types are in a third file (AgriRobot UVCController.rct, Controller.rct: "Called feature 'name' on undefined
 object" in defaultValueAsZExpr) and a controller whose machines are all in other files (AgriRobot Modeswitcher.rct:
 "Called method 'FQN' on undefined object", tevent_str).
+
+29 Nov 2026, branch controller-layer (Fang) / Issue JJ
+The constants of the required interfaces of a state machine are declared as consts, as its own constants are, under
+their name in the interface (declareConstants, requiredConstants). Each constant name is declared once
+(declaredConstNames): a constant that a controller declares and one of its machines requires is declared by the
+controller only; two machines requiring the same constant declare it once. Before, a state machine without
+controller that requires a constant did not load in Isabelle ("Extra variables on rhs"; the ITP LRE models).
 ******************************/
 
 
@@ -1202,26 +1209,47 @@ operation replaceRef(){
 
 //to create constant declaration for local constants of context
 //a constant decl is a AxPara which has schemaText
+/* JJ (29 Nov 2026, Fang): the constants of the required interfaces of a state machine are declared too, as its own
+   constants are, under their name in the interface (not qualified: a reference to them is not renamed by
+   FQNllLocalVariables, and a required constant is the same consts as the providing one, CONTROLLER_PLAN 1.2). Before,
+   they were not declared, so a machine without controller that requires a constant did not load ("Extra variables on
+   rhs", e.g. the ITP LRE models). Every declaration is made once per name (declaredConstNames): a constant that a
+   controller declares (Rule 19, before its machines) and its machine requires is declared once, by the controller;
+   two machines requiring the same constant declare it once. */
 operation declareConstants(context: RC!Context){
-	("line 613, context = " + context).println();
 	for(c in allLocalConstants(context)){
-		("line 637, c.type = " + c.type()).println();
-		("line 611 c = " + c).println();
-		var constDecl = new Z!AxPara;
-		constDecl.box = Z!Box#AxBox;
-		constDecl.zSchText = new Z!ZSchText;
-			
-		var declList = new Z!ZDeclList;
-		declList.decls.add(createVarDecl(c));
-		constDecl.zSchText.declList = declList;
-		
-		("c.initial.isDefined() = " + c.initial.isDefined()).println();
-		
-		if(c.initial.isDefined()){//the constant has an initial value
-//			var pred =  new Z!MemPred; // This is commented out, otherwise an extra Mempred is generated.
-			var pred = c.createMemPredEquality();
-			constDecl.zSchText.pred = pred;
+		declareConstant(c);
+	}
+	if(context.isKindOf(RC!StateMachineDef)){
+		for(c in requiredConstants(context)){
+			declareConstant(c);
 		}
+	}
+}
+
+//the names already declared as constants (one set for the whole run, filled by declareConstant)
+@cached
+operation declaredConstNames(): Set<String>{
+	return new Set<String>;
+}
+
+operation declareConstant(c: RC!Variable){
+	if(declaredConstNames().includes(c.name)){
+		return;
+	}
+	declaredConstNames().add(c.name);
+	var constDecl = new Z!AxPara;
+	constDecl.box = Z!Box#AxBox;
+	constDecl.zSchText = new Z!ZSchText;
+
+	var declList = new Z!ZDeclList;
+	declList.decls.add(createVarDecl(c));
+	constDecl.zSchText.declList = declList;
+
+	if(c.initial.isDefined()){//the constant has an initial value
+//		var pred =  new Z!MemPred; // This is commented out, otherwise an extra Mempred is generated.
+		var pred = c.createMemPredEquality();
+		constDecl.zSchText.pred = pred;
 	}
 }
 
