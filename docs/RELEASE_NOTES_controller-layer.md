@@ -72,3 +72,9 @@ Known limitations: a model with very many channels may not load in Isabelle on a
   locale of the last controller, the locales of the others are empty (defect 10 of docs/CONTROLLER_PLAN.md). The
   HOL-CSP and Trans-core theories are not affected: they contain every controller.
 - Very large models: see the section on HH above.
+- Models that need more memory than a 15 GB machine has: AgriRobot `Modeswitcher.rct` (a controller with five
+  machines) generates, but neither its HOL-CSP nor its Trans-core theory loads on a 15 GB machine. The memory guard
+  stopped both (HOL-CSP at 12.3 GB after 774 s near the fixrec of the Trans of one machine, Trans core at 12.6 GB after
+  405 s after its datatype declarations; 30 Nov 2026). Loading it needs a machine with more memory; it is not loaded
+  on the 15 GB workstation any more. Likewise AgriRobot.rct (module, 996 channel constructors: killed by the OOM
+  killer).

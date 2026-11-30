@@ -1056,7 +1056,11 @@ Known limitations carried into the release (stage A, 1a):
   `robochart-models/regression-tests/hh/`);
 - a model with many channels may not load on a 15 GB machine: AgriRobot.rct (module, 996 constructors of
   `chan_event`) generates, Isabelle is killed by the OOM killer at the typerep instance of `chan_event` (peak about
-  10.7 GB); checked for generation only;
+  10.7 GB); checked for generation only. AgriRobot Modeswitcher.rct (controller, five machines) does not load on a
+  15 GB machine either (30 Nov 2026): the memory guard stopped the HOL-CSP theory at 12.3 GB (774 s, near the fixrec
+  of the Trans of one machine) and the Trans-core theory at 12.6 GB (405 s, after the datatype declarations). Known
+  limitation: it needs a machine with more memory; not to be loaded on the 15 GB workstation again (Fang, 30 Nov
+  2026);
 - toolkit functions and quantifiers;
 - the precondition guards are provisional;
 - an assumption followed by a sequential composition needs the manual edits E1/G3/G4;
