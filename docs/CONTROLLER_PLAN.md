@@ -1039,6 +1039,11 @@ What the existing IsaCircus plugin will see, to be listed for Arjun:
 Known limitations carried into the release (stage A, 1a):
 - defect 10, IsaCircus output only: with two or more controllers or a module the paragraphs are all in the
   locale of the last controller. Checked 29 Nov 2026 (controller-layer e76aa1c): still holds, but ONLY for the IsaCircus output. Each controller_proc and module_proc BasicProcess takes `Z!ActionPara.all()`, and EMF containment moves each paragraph into the BasicProcess created last, so with two or more controllers (or a module) the locales of the earlier controllers are empty in `IsaCircus_*.thy` and the last one holds every paragraph (ModeControllers: the Logistics locale empty, Picking everything). The HOL-CSP and Trans-core templates collect the paragraphs of all BasicProcesses (circusM2T_HOLCSP.egl about 240-260), so their output is not affected (ModeControllers, mod_term, AgriRobot generate and the first two load). To be handled when the IsaCircus template is ported to the new repository.
+- unbound x of the trigger renaming (Rule 42), IsaCircus output only (29 Nov 2026): in the ncBehaviour paragraph of
+  `IsaCircus_*.thy` the pair `<e>_<FQN>__in\<^bold>.x` to `<e>_in` has x bound nowhere and loses the value of a trigger
+  with a type. Fix (b) declares the bound variables in the intermediate model (AssignmentPairs.declList,
+  renameTriggerEventsDecls; the HOL-CSP templates bind them, their output unchanged); circusM2T.egl is not changed.
+  To be handled when the IsaCircus template is ported to the new repository.
 - two references to one definition: supported, test pending;
 - set-typed variables (BB). JJ FIXED 29 Nov 2026 (204b98e; the constants of the required interfaces of a state
   machine are declared, once per name; itp_lre loads, itp_lre2d gets past Trans). QQ (not fixed, found 29 Nov 2026

@@ -66,6 +66,15 @@
         containment="true"/>
     <eStructuralFeatures xsi:type="ecore:EReference" name="rhsElement" eType="#//ZExprList"
         containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="declList" eType="#//ZDeclList"
+        containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The variables bound in the pairs of a renaming, or unset. Added on 29 Nov 2026 by Fang (the unbound x of the trigger renaming of ncBehaviour, Chapter 4 Rule 42; claude-context robochart-isacircus-gen/reports/2026-11-29-unbound-x-renaming.md). One declaration per pair, in the order of the pairs: a VarDecl whose names are the variables bound in that pair and whose expr is their type, the product of their types for two or more names (a tuple declaration: x, v : NIDS_S x T binds the pair (x, v)). A name that occurs as a given argument of a side (lhs e_S__in\&lt;^bold>.x) stands for that argument; the other names stand for the remaining arguments of the channels, on both sides (the value v). RC2Z sets it on the trigger renaming only (renameTriggerEventsDecls); the HOL-CSP templates bind these names; the IsaCircus template does not read it yet."/>
+      </eAnnotations>
+      <eAnnotations source="http://www.robocalc.circus/Circus/deviation">
+        <details key="czt" value="Deviation from CZT: CZT renamings are lists of name pairs without declarations. This metamodel carries the bound variables of the pairs, so that a renaming such as the CSP-M e__.x &lt;- e | x &lt;- NIDS can be printed with its binding by every template; a VarDecl with several names and a product type declares a tuple, unlike a Z declaration x, v : T."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ChannelSet" abstract="true" eSuperTypes="#//Term"/>
   <eClassifiers xsi:type="ecore:EClass" name="CircusChannelSet" eSuperTypes="#//ChannelSet">

@@ -885,7 +885,10 @@ operation chanOwners(): Map{
   renamings (several pairs with the same left-hand side) become a disjunction, so all targets are kept; as
   function updates a := b, a := c only the last pair took effect (issue F). The comprehension variable of the
   trigger projection of ncBehaviour (RC2Z.eol renameTriggerEventsPairL writes e__in\<^bold>.x, CSP-M
-  e__.x <- e | x <- NIDS) is bound by an existential quantifier (issue I). The relation must be parenthesised
+  e__.x <- e | x <- NIDS) is bound by an existential quantifier (issue I). Since 29 Nov 2026 (the unbound x, fix
+  (b)) the bound names of that renaming are read from its declarations (AssignmentPairs.declList, relDeclNames): the
+  name given on the left (x) is rn_x, the value (v) the shared rn_v1; before, the literal x was recognised and the
+  value found from the channel declarations. The other renamings have no declarations and keep the arity rule below. The relation must be parenthesised
   inside \<lbrakk>\<lbrakk> \<rbrakk>\<rbrakk>. Functional instances can be turned back into Renaming P f id
   with Relational_Renaming_functional (RC_HOL-CSP.Relational_Renaming_Laws).
   Depends on the "\<^bold>." marker written by RC2Z.eol (see holEvent); change both together.*]
@@ -908,12 +911,13 @@ operation chanOwners(): Map{
 	}
 	return self.parseExpr();
 }%]
-[*the event term of a split side: channel name applied to the given values (x is the bound rn_x) and to extVars*]
-[%operation Sequence relTerm(extVars: Sequence): String{
+[*the event term of a split side: channel name applied to the given values (a given value that is a bound name of the
+  pair, boundGiven, is printed as the bound rn_x) and to extVars*]
+[%operation Sequence relTerm(extVars: Sequence, boundGiven: Sequence): String{
 	var args = new Sequence;
 	var k = 1;
 	while(k < self.size()){
-		if(self.at(k) = "x"){
+		if(boundGiven.includes(self.at(k))){
 			args.add("rn_x");
 		} else {
 			args.add(self.at(k));
@@ -926,15 +930,32 @@ operation chanOwners(): Map{
 	}
 	return "(" + self.first() + " " + args.concat(" ") + ")";
 }%]
-[%operation Sequence relHasX(): Boolean{
+[*true iff a given value of the split side is a bound name of the pair (29 Nov 2026: the names declared in
+  AssignmentPairs.declList; before, the literal x)*]
+[%operation Sequence relHasBound(boundGiven: Sequence): Boolean{
 	var k = 1;
 	while(k < self.size()){
-		if(self.at(k) = "x"){
+		if(boundGiven.includes(self.at(k))){
 			return true;
 		}
 		k++;
 	}
 	return false;
+}%]
+[*The names bound in pair i (29 Nov 2026, the unbound x, fix (b)): the names of declaration i of
+  AssignmentPairs.declList (one VarDecl per pair, RC2Z renameTriggerEventsDecls); empty if the renaming has no
+  declarations (all renamings but the trigger renaming of ncBehaviour).*]
+[%operation Z!AssignmentPairs relDeclNames(i: Integer): Sequence{
+	var r = new Sequence;
+	if(self.declList.isDefined() and self.declList.decls.size() > i){
+		var d = self.declList.decls.at(i);
+		if(d.isTypeOf(Z!VarDecl) and d.nameList.isDefined()){
+			for(n in d.nameList.names){
+				r.add(n.word);
+			}
+		}
+	}
+	return r;
 }%]
 [%operation relClause(bound: Sequence, body: String): String{
 	if(bound.size() = 0){
@@ -1001,15 +1022,25 @@ operation channelArities(): Map{
 	while(i < self.lhsElement.names.size()){
 		var lp = self.lhsElement.names.at(i).word.relSplit();
 		var rp = self.rhsElement.exprs.at(i).relRawName().relSplit();
-		var rl = lp.relRest();
-		var rr = rp.relRest();
-		var lext = relVars("rn_v", rl);
-		var rext = relVars("rn_v", rr);
-		if(rl <> rr and rl > 0 and rr > 0){
-			rext = relVars("rn_w", rr);
+		//declared bound names (trigger renaming): those given on a side are rn_x, the others the shared values
+		var declared = self.relDeclNames(i);
+		var given = declared.select(n | lp.relHasBound(Sequence{n}) or rp.relHasBound(Sequence{n}));
+		var lext : Sequence;
+		var rext : Sequence;
+		if(declared.size() > 0){
+			lext = relVars("rn_v", declared.size() - given.size());
+			rext = lext;
+		} else {
+			var rl = lp.relRest();
+			var rr = rp.relRest();
+			lext = relVars("rn_v", rl);
+			rext = relVars("rn_v", rr);
+			if(rl <> rr and rl > 0 and rr > 0){
+				rext = relVars("rn_w", rr);
+			}
 		}
 		var bound = new Sequence;
-		if(lp.relHasX() or rp.relHasX()){
+		if(lp.relHasBound(given) or rp.relHasBound(given)){
 			bound.add("rn_x");
 		}
 		for(v in lext){
@@ -1020,13 +1051,13 @@ operation channelArities(): Map{
 				bound.add(v);
 			}
 		}
-		clauses.add(relClause(bound, "rn_a = " + lp.relTerm(lext) + " \\<and> rn_b = " + rp.relTerm(rext)));
+		clauses.add(relClause(bound, "rn_a = " + lp.relTerm(lext, given) + " \\<and> rn_b = " + rp.relTerm(rext, given)));
 		var lbound = new Sequence;
-		if(lp.relHasX()){
+		if(lp.relHasBound(given)){
 			lbound.add("rn_x");
 		}
 		lbound.addAll(lext);
-		domain.add(relClause(lbound, "rn_a = " + lp.relTerm(lext)));
+		domain.add(relClause(lbound, "rn_a = " + lp.relTerm(lext, given)));
 		i++;
 	}
 	clauses.add("(" + domain.collect(d | "\\<not> " + d).concat(" \\<and> ") + " \\<and> rn_b = rn_a)");
