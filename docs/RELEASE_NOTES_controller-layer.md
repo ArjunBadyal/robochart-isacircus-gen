@@ -54,8 +54,14 @@ are declared as consts, each name once (a constant that a controller declares an
 the controller only). Before, a state machine without controller that requires a constant did not load (the LRE models
 of the ITP paper: "Extra variables on rhs" in the fixrec of Trans). Now itp_lre loads (HOL-CSP; the Trans core up to
 its deadlock-freedom lemma, which is not proved, as expected for guards over real numbers and constants); itp_lre2d
-gets past Trans and stops at ncCoreBehaviour on a different issue (QQ below). Full regression: all other models
-unchanged.
+gets past Trans and stopped at ncCoreBehaviour on a different issue (QQ, fixed, below). Full regression: all other
+models unchanged.
+
+Write synchronisation of a required variable in a flat machine (QQ, fixed 30 Nov 2026): when a node writes a
+required variable that a guard reads, ncCoreBehaviour uses `setL_v` (Rule 41); it was declared only for machines
+with a composite state (OO) and printed without its value. Now `setL_v` and `setR_v` of a required variable are
+declared when the output uses them (docs/SEMANTICS_DIFFERENCES.md entry 27). The write synchronisation agrees with
+RoboTool's CSP-M. Full regression: only itp_lre2d changes; its HOL-CSP theory now loads.
 
 Known limitations: a model with very many channels may not load in Isabelle on a machine with 15 GB (AgriRobot.rct,
 996 channel constructors: killed by the OOM killer).
@@ -65,8 +71,4 @@ Known limitations: a model with very many channels may not load in Isabelle on a
 - IsaCircus output of a model with two or more controllers or with a module: all action paragraphs are in the
   locale of the last controller, the locales of the others are empty (defect 10 of docs/CONTROLLER_PLAN.md). The
   HOL-CSP and Trans-core theories are not affected: they contain every controller.
-- Write synchronisation of a REQUIRED variable in a machine without a composite state (QQ, not fixed): when a node
-  writes a required variable that a guard reads, ncCoreBehaviour uses `setL_v`, but `setL_v` is declared only for
-  machines with a composite state (OO), and it is printed without its value. Isabelle stops at the fixrec of
-  ncCoreBehaviour (itp_lre2d: `setL_vel`).
 - Very large models: see the section on HH above.

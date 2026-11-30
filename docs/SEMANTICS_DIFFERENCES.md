@@ -634,21 +634,31 @@ the generator).
 - Kind: form; equivalence see the FDR package.
 - Status: adopted.
 
-## 27. setL and setR of the required variables (26 Nov 2026)
+## 27. setL and setR of the required variables (26 Nov 2026; updated 30 Nov 2026)
 
-(Written for the fix release of main, generator issue OO, 26 Nov 2026; on main entries 20-26 are absent.)
+(Written for the fix release of main, generator issue OO, 26 Nov 2026; on main entries 20-26 are absent. Rewritten
+30 Nov 2026 for generator issue QQ.)
 
 - Manual: Chapter 4 Rules 41 and 60 use `setL_v`, `setR_v` for the write synchronisation (Definition C.2.2); the
   declarations are not given there.
 - CSP-M: declares `get_v, set_v, setL_v, setR_v` for every variable of every machine, required variables included
   (`set_EXT_v` separately), whether or not they are used.
-- This generator: declares `setL_v`, `setR_v` of a REQUIRED variable only when the machine has a composite state,
-  the only place where they are used (Behaviour, Rule 60, over all variables of the machine); local variables as
-  before. Fang (26 Nov 2026): keep the conditional declaration. By the naming principle (controller-layer entry 20:
-  unique names, injective correspondence with the CSP-M events) the events of the two correspond one to one; the
-  CSP-M's extra channels are not used by any process, so no event of either side is affected.
+- This generator: declares `setL_v`, `setR_v` of a REQUIRED variable by use (decision of Fang, 30 Nov 2026):
+  both when the machine has a composite state (Behaviour, Rule 60, over all variables of the machine); `setL_v`
+  when v is written by a node and read by a guard of the machine (Rule 41, `vars(nodes) ∩ vtguards`, the manual's
+  pw ∩ qr; the Trans side writes nothing, so there is no `setR_v`). Local variables as before (all four always).
+  By the naming principle (controller-layer entry 20: unique names, injective correspondence with the CSP-M
+  events) the events of the two correspond one to one; the CSP-M's extra channels are not used by any process, so
+  no event of either side is affected.
+- Before 30 Nov 2026 (issue OO, 26 Nov 2026) the declaration was conditional on a composite state only. A flat
+  machine whose node writes a required variable read by a guard (ITP LRE, `lre_beh.rct` with `vel`) then used
+  `setL_vel` undeclared; the templates printed it without its value (`rn_b = setL_vel`) and the theory did not
+  load. The write synchronisation itself agrees with the CSP-M (RoboTool's `LRE_Beh.csp`: the nodes renamed
+  `[[set_vel <- setL_vel]]`, Trans `[[share__ <- x__ | x__ <- {| share__, setL_pos, setL_vel |}]]`, the whole
+  `[[setL_vel <- set_vel]]`); the CSP-M's further `setL_pos` (read by a guard, written by no node) and `setR_reqV`
+  (bound by a trigger) on the Trans side are difference D2 (Rule 41, CLOSED, no effect).
 - Kind: form (declarations).
-- Status: adopted 26 Nov 2026 (fix of generator issue OO).
+- Status: adopted 26 Nov 2026 (fix of generator issue OO); by use since 30 Nov 2026 (fix of generator issue QQ).
 
 ## 28. Chapter 4 Rule 25: the synchronisation of the machine with Skip (26 Nov 2026; updated 27 Nov 2026)
 

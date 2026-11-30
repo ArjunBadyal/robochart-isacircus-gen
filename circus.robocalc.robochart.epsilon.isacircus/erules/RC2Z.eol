@@ -319,6 +319,13 @@ declList; renameTriggerEventsDecls declares the bound variables of each pair of 
 (x, v) : NIDS_<FQN> x T for an event of type T). The left-hand sides stay <e>_<FQN>__in\<^bold>.x. The HOL-CSP
 templates bind the declared names (no longer the literal x, nor the value by channelArities, for this renaming);
 their output is unchanged. circusM2T.egl unchanged (its x stays unbound and the value lost, known problem).
+
+30 Nov 2026, branch controller-layer (Fang) / Issue QQ
+setL_x and setR_x of a required variable x are declared by use (createchanParaNC), no longer only when the machine
+has a composite state: setL_x and setR_x when it has one (Rule 60), setL_x when x is in vars(nodes) /\ vtguards of
+the machine (Rule 41, pw /\ qr). Before, a flat machine whose node writes a required variable read by a guard used
+setL_x undeclared, printed without its value (itp_lre2d did not load). As RoboTool's CSP-M (LRE_Beh: nodes
+[[set_vel <- setL_vel]], Trans [[share__ <- setL_vel]]). Output of the other models unchanged.
 ******************************/
 
 
@@ -4029,6 +4036,8 @@ operation RC!NodeContainer createchanParaNC()  {
 	//4. Shared variable channels
 	if(self.hasSharedVars()){//i.e., has requied interface which contains variables
 		var hasCompositeState = RC!State.all().exists(st | st.nodes.size() > 0 and machineOf(st) = self);
+		//Rule 41 of self (QQ): the variables x with setL_x in createMetaParallelAction
+		var requiredSetL = intersect(vars(self.nodes), vtguards(self));
 		var shared_var_chanpara = createChannelPara("shared_var_channel_stmbd_" + self.FQN());
 		for(ri in self.rInterfaces){
 			for(vl in ri.variableList.select(l|l.modifier = VariableModifier#VAR)){
@@ -4039,16 +4048,22 @@ operation RC!NodeContainer createchanParaNC()  {
 					//get_x and set_x are used by the stm to read/write the shared variable and by
 					//sharedMemory_x (Rule 37), so they must be declared together with set_EXT_x
 					var var_seq = Sequence{"get_" + v.name, "set_" + v.name, "set_EXT_" + v.name};
-					//Generator issue OO (26 Nov 2026): since EE (16 Nov 2026) the write synchronisation of
-					//Behaviour of a composite state (Rule 60, machineVarNames) also uses setL_x and setR_x of
-					//the required variables, which were not declared ("Extra variables on rhs: setR_x,
-					//setL_x"). RoboTool's CSP-M declares get_x, set_x, setL_x, setR_x for every variable of the
-					//machine, required ones included, and set_EXT_x separately. Here they are declared only
-					//when the machine has a composite state (the only place where they are used), so that the
-					//output of the other machines does not change.
-					if(hasCompositeState){
-						var_seq = Sequence{"get_" + v.name, "set_" + v.name, "setL_" + v.name, "setR_" + v.name, "set_EXT_" + v.name};
-					}
+					//Generator issues OO (26 Nov 2026) and QQ (30 Nov 2026): setL_x and setR_x of a required
+					//variable x are declared when the output uses them. RoboTool's CSP-M declares get_x, set_x,
+					//setL_x, setR_x for every variable of the machine, required ones included, and set_EXT_x
+					//separately; here they are declared by use, so that the output of the other machines does
+					//not change. Uses: Behaviour of a composite state (Rule 60, machineVarNames: setL_x and
+					//setR_x of every variable of the machine, since EE); Rule 41 of the machine
+					//(createMetaParallelAction: setL_x for x in vars(nodes) /\ vtguards, the manual's pw /\ qr;
+					//no setR_x, qw is empty). Before QQ only the first was considered: in a flat machine whose
+					//node writes x and whose guard reads x, setL_x was used undeclared and printed without
+					//its value.
+					var useL = hasCompositeState or requiredSetL.includes(v.name);
+					var useR = hasCompositeState;
+					var_seq = Sequence{"get_" + v.name, "set_" + v.name};
+					if(useL){ var_seq.add("setL_" + v.name); }
+					if(useR){ var_seq.add("setR_" + v.name); }
+					var_seq.add("set_EXT_" + v.name);
 					//TBC with Pedro: v to be FQN at which level? stm or ctrl or pkg?
 					
 					shared_var_chanpara.declList.decls.add(var_seq.createChannelDecl(type_expr));
