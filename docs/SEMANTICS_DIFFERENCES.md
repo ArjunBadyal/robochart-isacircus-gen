@@ -829,7 +829,7 @@ implemented (test models mod1, mod_term, mod_op).
   excludes are included, e.g. a transition whose clock condition is false). A deadlock freedom result for such a
   model is a result about this abstraction, not about the timed model.
 
-## 37. Statement sequences: the variables are read for the whole sequence and again for each statement (29 Nov 2026)
+## 37. Statement sequences: the variables are read for the whole sequence and again for each statement (29 Nov 2026; CORRECTED AS THE CSP-M 30 Nov 2026)
 
 - Manual, read literally: a transition action (Chapter 4 Rule 54) and a state action are translated "in context",
   Rule 65: `[[s]]_ctx = readState(usedVariables(s), [[s]])` (the reads of every variable that s uses, then s). For a
@@ -839,22 +839,33 @@ implemented (test models mod1, mod_term, mod_op).
 - RoboTool (robochart-csp-gen a6412b4, `comp/untimed/CStatementGenerator.xtend`): a SeqStatement is the statements
   joined by `;` without reads of its own (lines 219-228); each statement reads only its own variables (assignment
   92-116, communication 230-262, call 133-218; an if statement reads the variables of its condition, 272-276; the
-  branches read their own). ParStmt and TimedStatement add no reads (264-270).
-- This generator: as the manual (RC2Z `createStmtInContextAsAction`, Rule 65, and `createSeqAsActionFrom`, Rule 70):
-  the extra reads, and on a transition an extra `assume True (Trans⋅n) (...)` around the whole sequence (Issue J
+  branches read their own). A ParStmt (a statement in parentheses) is its statement (268-270), no reads of its own.
+- This generator: AS THE CSP-M since 30 Nov 2026 (decision of Fang; RC2Z `createStmtInContextAsAction`, change
+  record "item 4, statement sequences"): a SeqStatement and a ParStmt have no context of their own (no reads, no
+  assume around them); each statement in them is translated in its own context (Rules 70, 72). An if statement reads
+  only the variables of its condition, its branches in context, as before and as the CSP-M; a TimedStatement keeps
+  the context of its statement once, as before. Before 30 Nov 2026 the generator followed the manual literally: the
+  extra reads, and on a transition an extra `assume True (Trans⋅n) (...)` around the whole sequence (Issue J
   wrapper). Example, AgriRobot Modeswitcher Monitor t7 `processedData ! outputData ; dataToSend = false` (Trans core,
-  names shortened):
+  names shortened), before:
 
       exited → (SSTOP △ (get_outputData?outputData → (assume True (Transc⋅n__id)
         ((SSTOP △ (get_outputData?outputData → (assume True (Transc⋅n__id) (SSTOP △ (processedData_out!outputData → Skip)))))
          ;; (SSTOP △ (guar True (set_dataToSend!False → Skip)))))))
 
-  The CSP-M reads outputData once. The same holds for a ParStmt (Rule 65 reads the variables of its statement, which
-  is then translated in context again). An if statement reads only the variables of its condition (`usedVariables`,
-  RC2Z 5503), its branches in context, as the CSP-M.
+  now:
+
+      exited → ((SSTOP △ (get_outputData?outputData → (assume True (Transc⋅n__id) (SSTOP △ (processedData_out!outputData → Skip)))))
+        ;; (SSTOP △ (guar True (set_dataToSend!False → Skip))))
+
 - Kind: the same meaning after the memory is composed and the get channels are hidden (the memory always offers its
-  get events, and the values of the outer reads are not used), so a difference of form, not of behaviour. It matters
-  for the proofs: at the Trans and Trans-core level, where the reads are visible events with arbitrary values, every
-  sequence with variables has more events and one more assume (assume placement of the ITP proofs; proof cost).
-  Whether to follow the CSP-M (no context for a SeqStatement) is open, decision of Fang; impact assessment in
-  claude-context `robochart-isacircus-gen/reports/2026-11-29-seq-reads.md`.
+  get events, and the values of the outer reads are not used), so a difference of form, not of behaviour. At the
+  Trans and Trans-core level, where the reads are visible events with arbitrary values, the correction removes the
+  outer reads and the outer assume.
+- Effect (full regression, 30 Nov 2026; models and counts in claude-context
+  `robochart-isacircus-gen/reports/2026-11-30-item4-seq-reads.md`): only reads and assumes are removed. The ITP
+  Trans-core configurations give the results of the paper with the new output as with the old: running example and
+  TurtleBot unchanged; GasAnalysis (hand edits G3, G4; G4 now at the read of `gs` of the first statement, as in the
+  ITP's own theory) and LRE proved in both.
+- Status: CORRECTED as the CSP-M, 30 Nov 2026 (impact assessment of 29 Nov 2026 in
+  `robochart-isacircus-gen/reports/2026-11-29-seq-reads.md`).

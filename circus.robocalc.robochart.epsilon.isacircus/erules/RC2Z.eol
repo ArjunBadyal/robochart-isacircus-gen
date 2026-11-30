@@ -326,6 +326,16 @@ has a composite state: setL_x and setR_x when it has one (Rule 60), setL_x when 
 the machine (Rule 41, pw /\ qr). Before, a flat machine whose node writes a required variable read by a guard used
 setL_x undeclared, printed without its value (itp_lre2d did not load). As RoboTool's CSP-M (LRE_Beh: nodes
 [[set_vel <- setL_vel]], Trans [[share__ <- setL_vel]]). Output of the other models unchanged.
+
+30 Nov 2026, branch controller-layer (Fang) / item 4, statement sequences
+Rule 65 (createStmtInContextAsAction): a sequence (SeqStatement) and a parenthesised statement (ParStmt) have no
+context of their own, as in RoboTool's CSP-M (CStatementGenerator.xtend 219-228, 268-270): their variables are not
+read and no assume is put around them; each statement in them keeps its own context (Rules 70, 72). Before, as
+Rule 65 reads literally, the variables of the whole sequence were read first (and wrapped in an assume on a
+transition) and then read again by each statement (docs/SEMANTICS_DIFFERENCES.md entry 37). Changes the output of
+models with sequences or parentheses whose statements read variables (report claude-context
+robochart-isacircus-gen/reports/2026-11-30-item4-seq-reads.md); the ITP Trans-core configurations still give the
+results of the paper.
 ******************************/
 
 
@@ -7700,6 +7710,14 @@ operation createSynchCommunication(
 
 //CSP Rule 65
 operation RC!Statement createStmtInContextAsAction(): Z!CircusAction{
+	//Item 4 (30 Nov 2026, decision of Fang; docs/SEMANTICS_DIFFERENCES.md entry 37): as RoboTool's CSP-M
+	//(CStatementGenerator.xtend: SeqStatement 219-228, ParStmt 268-270), a sequence and a parenthesised statement
+	//have no context of their own: no reads of their variables and no assume around them; each statement in them
+	//is translated in its own context (Rule 70, Rule 72). DIFFERENT FROM THE MANUAL (Rule 65 read literally reads
+	//the variables of the whole sequence first and then again in each statement).
+	if(self.instanceOf(RC!SeqStatement) or self.instanceOf(RC!ParStmt)){
+		return self.createStmtAsAction();
+	}
 	var action1 = self.createStmtAsAction();
 	var stmt_container =  findTrStOwnerOfStmt(self);
 	//Issue J: the assume fallback aviol -> P(n) only makes sense for transition actions, where P is Trans_<nc>

@@ -66,6 +66,13 @@ RoboTool's CSP-M. Full regression: only itp_lre2d changes; its HOL-CSP theory no
 Known limitations: a model with very many channels may not load in Isabelle on a machine with 15 GB (AgriRobot.rct,
 996 channel constructors: killed by the OOM killer).
 
+Statement sequences (item 4, 30 Nov 2026, decision of Fang; docs/SEMANTICS_DIFFERENCES.md entry 37): a sequence and
+a statement in parentheses have no context of their own, as in RoboTool's CSP-M; each statement reads its own
+variables. Before, the variables of the whole sequence were read first (on a transition inside an extra
+`assume True`) and again by each statement. Only reads and assumes are removed (models with sequences whose
+statements read variables: GasAnalysis, LRE, DTI MakePlan, the AgriRobot publisher, several regression models); the
+ITP Trans-core configurations give the results of the paper as before.
+
 ## Known limitations
 
 - IsaCircus output of a model with two or more controllers or with a module: all action paragraphs are in the
