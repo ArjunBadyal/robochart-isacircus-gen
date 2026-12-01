@@ -251,12 +251,7 @@ where
 	
 lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf:
   "deadlock_free\<^sub>S\<^sub>K\<^sub>I\<^sub>P\<^sub>S (\<sqinter> n \<in> UNIV. [%=actpara.name.word%]\<cdot>n)  "
-[%if(actpara.caseSplitTerms.size() > 0){%]
-  apply (deadlock_free_enum P_def: [%=actpara.name.word%].simps)
-  apply ([%=actpara.caseSplitTerms.collect(e|"case_tac \"" + e.parseExpr() + "\"").concat("; ")%]; simp add: atLeast0_atMost_Suc)
-[%}else{%]
-  apply (deadlock_free' P_def: [%=actpara.name.word%].simps)
-[%}%]
+  apply (deadlock_free_trans P_def: [%=actpara.name.word%].simps)
   done
   
 lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample:
@@ -270,6 +265,30 @@ lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample:
 
 [*end of locale trans_core_action; the end below closes the theory (issue M)*]
 end
+
+[*DDLF_RESULT (1 Dec 2026, Fang): one line per Trans-core lemma, from the theorem itself, without proving again:
+PROVED (the theorem exists and depends on no oracle, e.g. no sorry), ORACLE <names>, FAILED (the theorem exists but
+its proof failed) or MISSING (no such theorem). A lemma without a line (the run stopped, timed out or broke off
+before this point) counts as not checked. DDLF_EXPECTED gives the number of lines to expect. Counting
+rule: claude-context robochart-isacircus-gen/CLAUDE.md, Proof-side notes.*]
+ML \<open>
+  fun ddlf_result name =
+    let
+      val line =
+        (case try (Proof_Context.get_thms \<^context>) name of
+          NONE => "DDLF_RESULT " ^ name ^ " MISSING"
+        | SOME thms =>
+            (case try Thm_Deps.all_oracles thms of
+              NONE => "DDLF_RESULT " ^ name ^ " FAILED"
+            | SOME [] => "DDLF_RESULT " ^ name ^ " PROVED"
+            | SOME oras => "DDLF_RESULT " ^ name ^ " ORACLE " ^
+                space_implode "," (map (fn ((n, _), _) => n) oras)))
+    in writeln line end
+  val _ = writeln "DDLF_EXPECTED [%=transcs.size()%]"
+[%for(actpara in transcs){%]
+  val _ = ddlf_result "trans_core_action.[%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf"
+[%}%]
+\<close>
 [%}%]
 end
 
