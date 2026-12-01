@@ -46,10 +46,16 @@ Kinds: **semantic** (the processes differ), **form** (written differently, same 
 incomplete** (the manual omits or under-specifies it), **convention** (the manual says nothing; a choice of
 the generator).
 
+Categories (1 Dec 2026, Fang's classification request; report claude-context `reports/2026-12-01-manual-issues-draft.md`):
+**(a)** error of the manual, confirmed by an author (who, when, how); **(b)** suspected error of the manual, not
+confirmed; **(c)** a choice of this generator (equivalent to the manual, or the manual says nothing); **(d)** bug of
+RoboTool's CSP-M generator. Manual issue numbers refer to `UoY-RoboStar/robochart-reference`.
+
 ---
 
 ## 1. Chapter 4 Rule 41: variables of the write synchronisation (node side and Trans side)
 
+- Category (1 Dec 2026): (c); the hazard (variables of called operations): (a), Pedro, 16 Nov 2026.
 - Manual: Chapter 4 Rule 41 with Definition C.2.2 (pp. 47 and 165 of the Aug 2022 PDF):
   `|[vars(nc.nodes) | flowevts ∪ transSync(nc) ∪ {end} | vtguards(nc) : {}]|`, i.e. pr = pw =
   vars(nc.nodes) (Chapter 4 Rules 46, 48, 50), qr = the variables read by the guards, qw = {}. Reason given in the
@@ -80,6 +86,7 @@ the generator).
 
 ## 2. Chapter 4 Rule 60: variables of the write synchronisation of Behaviour (composite state)
 
+- Category (1 Dec 2026): (a), Pedro, 16 Nov 2026 (email: right in intent, incomplete).
 - Manual: Chapter 4 Rule 60, p. 53 of the Aug 2022 PDF: `Behaviour = (... |[vars(s.nodes) | enteredSS(s) ∪ {|end, interrupt|} |
   vars(s.during)]| During) \ ...`, Definition C.2.2 (p. 165, Aug 2022 PDF) with the variables of each side.
 - CSP-M: [C6], [C2]: `memParallelCompose(ncBehaviour_rule(state), stmVars, stmVars, cs, stmVars, stmVars,
@@ -106,6 +113,7 @@ the generator).
 
 ## 3. exited under SStop (Chapter 4 Rules 58 to 60)
 
+- Category (1 Dec 2026): (a), Pedro (the common protocol, recorded 6 Nov 2026); manual issue #46 (Fang, 2024).
 - Manual: Chapter 4 Rule 59, p. 52 of the Aug 2022 PDF: `Exiting = (SStop △ exit → Skip) ; [[s.exit]] ; exited → Inactive`: `exited` is
   NOT under SStop; Chapter 4 Rule 60 (p. 53, Aug 2022 PDF) the same for a composite state. Chapter 4 Rule 58 (final state, p. 52 of the Aug 2022 PDF):
   `Interrupted = SStop △ exit → exited → Inactive`.
@@ -125,6 +133,7 @@ the generator).
 
 ## 4. Chapter 4 Rule 60: interrupt in the synchronisation set of Behaviour
 
+- Category (1 Dec 2026): (c).
 - Manual: Chapter 4 Rule 60, p. 53 of the Aug 2022 PDF: the set `enteredSS(s) ∪ {|end, interrupt|}`: the whole channel `interrupt`.
 - CSP-M: [C6]: `union(enteredSS, {| interrupt, terminate |})` inside the CSP-M module of the state, where
   `interrupt` is the one event of that module (channels are declared per module).
@@ -138,6 +147,7 @@ the generator).
 
 ## 5. enteredSS: states only
 
+- Category (1 Dec 2026): (c).
 - Manual: Chapter 4 Rule 29, p. 44 of the Aug 2022 PDF: `enteredSS = {|x : stm.nodes • entered.id(x)|}` (all nodes of the machine, in the
   where clause of that rule); Chapter 4 Rule 60, p. 53 of the Aug 2022 PDF, defines `enteredSS(s)` in its where clause:
   `enteredSS(s) = {| x : s.nodes @ entered.id(x) |}` (all nodes of the state, junctions included).
@@ -151,6 +161,7 @@ the generator).
 
 ## 6. Exit actions of inner states and the assignment of an input trigger (composite states)
 
+- Category (1 Dec 2026): (b), a known problem of the semantics (Pedro, 16 Nov 2026), no correction proposed.
 - Manual: Chapter 4 Rule 54 (p. 50, Aug 2022 PDF) with Chapter 4 Rule 55 (p. 51, Aug 2022 PDF): a transition from a state with input trigger `e?x` is
   `e.id(src).in?x → (SStop △ set_x!x → Skip) ; (SStop △ exit → Skip) ; ...`; the same event, renamed to
   `interrupt.id(S)` (Chapter 4 Rule 41), interrupts the composite state S, whose inner states then run their exit
@@ -178,6 +189,7 @@ the generator).
 
 ## 7. Toolkit functions
 
+- Category (1 Dec 2026): (c).
 - Manual: Appendix D (pp. 167-171, Aug 2022 PDF) lists the four toolkits (set p. 168, relation p. 169, function p. 170,
   sequence p. 171); nothing about how their functions are translated.
   Chapter 4 Rule 45 (`usedVariables`, p. 48 of the Aug 2022 PDF) is "standard and omitted".
@@ -266,6 +278,7 @@ the generator).
 
 ## 8. (WITHDRAWN 17 Nov 2026) Appendix D and the sequence toolkit: no difference
 
+- Category (1 Dec 2026): none (withdrawn).
 - This entry said (16 Nov 2026) that Appendix D announces four toolkits but shows only set, relation and
   function. That was WRONG: the sequence toolkit is on p. 171 of the August 2022 PDF (a diagram turned by
   90 degrees, `diagrams/toolkit/sequence_toolkit.pdf` in the manual's source, included since 2019); the
@@ -278,6 +291,7 @@ the generator).
 
 ## 9. tail and front on the empty sequence
 
+- Category (1 Dec 2026): (d).
 - Manual: no translation (entry 7). The sequence toolkit (Appendix D, p. 171 of the Aug 2022 PDF, the same as
   `sequence_toolkit.rct`) defines `tail(<>) = <>` and `front(<>) = <>`, no precondition.
 - CSP-M: [C10]: `sequence_toolkit_tail(<x>^xs) = xs`, `sequence_toolkit_front(xs^<x>) = xs`: no case for
@@ -307,6 +321,7 @@ the generator).
 
 ## 10. Uninitialised variables
 
+- Category (1 Dec 2026): (b), manual issue #41 (Pedro, 2021); to ask Pedro.
 - Manual: Chapter 4 Rule 35, p. 45 of the Aug 2022 PDF: `Memory(v)` starts with the initial value if there is one, else with an internal
   choice over the type: `⊓ i : [[v.type]] • Memory(i)`.
 - CSP-M: [C11]: `initialValue` = the initial expression or `typeDefaultValue` (0 for int and nat, `true`
@@ -338,6 +353,7 @@ the generator).
 
 ## 11. Guards for division and sequence indexing
 
+- Category (1 Dec 2026): (c).
 - Manual: none (Chapter 4 Rules 65-69, pp. 55-56 of the Aug 2022 PDF, translate statements without guards).
 - CSP-M: [C9]: `right != 0` for a division, `i >= 1` and `i <= length(s)` for a sequence index, in the
   guard of an assignment, call, communication or if statement; not for transition conditions.
@@ -356,6 +372,7 @@ the generator).
 
 ## 12. Chapter 4 Rules 45 to 50: vars and usedVariables
 
+- Category (1 Dec 2026): (b), to ask Pedro.
 - Manual: Chapter 4 Rule 45 (p. 48, Aug 2022 PDF) `usedVariables` "standard and omitted"; Chapter 4 Rule 49 (p. 49, Aug 2022 PDF) `vars(t) =
   vars(t.condition) ∪ vars(t.action) ∪ vars(t.deadline)`, but `vars` is defined only for nodes, transitions
   and statements (Chapter 4 Rules 46-51), not for expressions; Chapter 4 Rule 50 (p. 49, Aug 2022 PDF) has no case for an INPUT
@@ -370,6 +387,7 @@ the generator).
 
 ## 13. Naming and declaration conventions
 
+- Category (1 Dec 2026): (c).
 - Manual: `eventId(e).id(n).in`, `enter.id(n)`, ... as channels with node identifiers; no naming scheme for
   a theory.
 - CSP-M: CSP-M modules per node container; channels `enter`, `entered`, `interrupt`, `internal__` declared
@@ -385,6 +403,7 @@ the generator).
 
 ## 14. Implementation forms of the CSP-M (no difference in meaning)
 
+- Category (1 Dec 2026): (c).
 - D3: the node's `Inactive` is closed with the exception operator, `Inactive [| {terminate} |> SKIP`
   ([C7] 392), where the manual (and this generator) have `Termination = end → Skip` in a choice.
 - D4: entry actions with a doubled `share__choice` and `true &`.
@@ -399,6 +418,7 @@ the generator).
 
 ## 15. Metamodel deviations from CZT
 
+- Category (1 Dec 2026): (c).
 - `TupleSelExpr.arity` (15 Nov 2026, issue Y): the number of components of the selected tuple, so that the
   templates print the projection of an n-tuple; CZT keeps it in the product type.
 - `ActionPara.generatorNote` (16 Nov 2026, entry 6): a warning of RC2Z about the paragraph, printed as a
@@ -409,6 +429,7 @@ the generator).
 
 ## 16. Undefined expressions (definedness)
 
+- Category (1 Dec 2026): (c).
 - Manual: nothing. Chapter 4 Rules 65-69 (pp. 55-56, Aug 2022 PDF) translate an assignment as `SStop △ set_x![[e]] → Skip`, a
   communication with `[[value]]`, an if statement with `[[s.expression]]`, without any guard; `[[e]]Expr` is
   used (e.g. Chapter 4 Rule 35) but not defined; the preconditions of functions appear only in the metamodel
@@ -438,6 +459,7 @@ the generator).
 
 ## 17. Channel declarations (17 Nov 2026)
 
+- Category (1 Dec 2026): (a) for the spelling set_Ext_/set_EXT_ (Alvaro, 26 Nov 2026); (c) for the declarations.
 - Manual: the untimed rules of Chapter 4 (Rules 1 to 73) use channels and events (`enter`, `entered`,
   `exit`, `exited`, `interrupt`, `internal`, `end`, `share`, `get_x`, `set_x`, `set_EXT_x` / `set_Ext_x`,
   `setL(v)`/`setR(v)` of Definition C.2.2, `eventId(e).in/out`, `eventId(e)__.id(src).in`, `o.nameCall`) and the
@@ -463,6 +485,7 @@ the generator).
 
 ## 18. If statement without else (22 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: Chapter 4 Rule 68 translates an if statement with its then and else statements; the case of a statement
   `if e then s end` without else is not written as a rule here (not checked further against the manual's
   grammar section).
@@ -475,6 +498,7 @@ the generator).
 
 ## 19. Records, enumerations with parameters, and the names of the generator (23 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: records (`datatype`/`record`) and enumerations with parameters are types of the model; the semantics of
   their expressions (field access `r.f`, record literal `R(| f = e |)`, field assignment `r.f = e`, literal with
   arguments `E::L(e)`) is that of the underlying data language and not given in Chapter 4.
@@ -507,6 +531,7 @@ the generator).
 
 ## 20. Channel names and the correspondence with the CSP-M events (25 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: `vid`, `eventId` and `id` "calculate unique identifiers" for variables, events and nodes; one possible
   implementation is the qualified name (chapter4.tex 14-18). Nothing more is required of the names.
 - CSP-M: CSP-M modules are name spaces; the same short name is used in several modules (`m1::set_EXT_obs`,
@@ -523,6 +548,7 @@ the generator).
 
 ## 21. Constants at the controller and the machine level (25 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: Chapter 4 Rule 13 `constInit` (upstream 04e7b96 chapter4.tex 265; branch csp-m-differences 282) initialises
   the constants of a controller or module by events `set_vid(c)!value` or `set_vid(c)?name(c)`; Rule 19 (upstream
   376-412, branch 393-429) has `lconsts` and `rconsts` (`set_vid(c)` of the local and required constants) in its
@@ -543,6 +569,7 @@ the generator).
 
 ## 22. Rule 22 and Rule 19: the controller memory's writes into the machines' copies (25 Nov 2026)
 
+- Category (1 Dec 2026): (a) for rvars (Alvaro, 26 Nov 2026 and email of 1 Dec 2026, issue requested); (b) for Rule 22 (no renaming pair for the variables), to ask Alvaro.
 - Manual: Rule 20 (upstream 420, 424; branch 437, 441) writes a controller variable v into the copy of each machine m
   that requires it, `set_Ext_vid(v,m)!x`. Rule 22 (renamingMachine, upstream 474, branch 491) renames the machine's
   constants `set_vid(v) <- set_vid(v,c)` but has NO pair for the variables, so the machine's input `set_EXT_vid(v)`
@@ -572,6 +599,10 @@ the generator).
   `set_Ext_vid(v,m)`, are for a controller-local variable in neither `lvars` nor the corrected `rvars` (which ranges
   over `requiredVariables(c)`). The running example obsDetect is such a case: `obs` is local to the controller and
   required by the machine ObsD, so `set_Ext_vid(obs,ObsD)` would be neither synchronised nor hidden. Asked again.
+- Third answer of Alvaro (email, 1 Dec 2026): `rvars = {| m : ms; v : requiredVariables(m) @ set_Ext_vid(v,m) |}`
+  (not over `requiredVariables(c)`), as the CSP-M and this generator; he asked for a GitHub issue recording the change,
+  to be reviewed later (draft A1 in claude-context `reports/2026-12-01-manual-issues-draft.md`). This settles the
+  question of 27 Nov 2026. Rule 22 (no renaming pair for the variables) was not part of the answer.
 - Kind: error of the manual (confirmed by Alvaro, 26 Nov 2026).
 - Status: adopted 25 Nov 2026 (controller-layer); confirmed in principle by Alvaro on 26 Nov 2026; the extent of
   `rvars` (whether the copies of the controller's local variables are covered) still OPEN after the answer of
@@ -580,6 +611,7 @@ the generator).
 
 ## 23. Events of the machines in a controller: unconnected and internal connections hidden (25 Nov 2026)
 
+- Category (1 Dec 2026): (a), Alvaro, email of 30 Nov 2026 (unconnected events and internal connections); internal connections = manual issue #40.
 - Manual: Rules 21-23 neither hide the events of a machine that are not connected nor the events of a connection
   between two machines; they stay visible events of the controller.
 - CSP-M: `RenamingStateMachineChanset` hides the unconnected events of each machine (`\ {| stm::e |}`,
@@ -591,12 +623,15 @@ the generator).
   Hiding the internal connections: needed for the FDR comparison with the CSP-M (otherwise extra visible events);
   confirmed by Fang on 26 Nov 2026. Both (unconnected and internal connections): TO ASK PEDRO.
 - Kind: difference between the manual and the CSP-M; this generator follows the CSP-M.
+- Answer of Alvaro (email, 30 Nov 2026): the manual should also hide the unconnected events and the events of
+  connections between machines of the same controller (the latter is manual issue #40, open since 2021).
 - Status: adopted 25 Nov 2026, confirmed 26 Nov 2026 (controller-layer); question to Pedro open (unconnected events
   and internal connections). The effect of hiding an unconnected event
   that triggers a self-loop (divergence): `robochart-models/controller-fdr/termination-unconnected/`.
 
 ## 24. Rule 19: the controller's own required variables are not hidden (25 Nov 2026)
 
+- Category (1 Dec 2026): (a), follows from the correction of rvars (Alvaro, 26 Nov 2026, 1 Dec 2026).
 - Manual: Rule 19 hides `rvars`, the `set_Ext_vid(v)` of the variables the controller requires (upstream 394-396,
   406-407; branch 411-413, 423-424).
 - CSP-M: hides only `set_v`, `get_v` of the local variables and the machines' copies; the controller's
@@ -611,6 +646,7 @@ the generator).
 
 ## 25. Initial value of a machine's copy of a controller variable (25 Nov 2026)
 
+- Category (1 Dec 2026): (c), intended (Alvaro, 26 Nov 2026); issue drafted.
 - Manual: not read for this point.
 - CSP-M: the machine's copy starts with the default of the type (`sharedVarMemory(id__) = Memory_obs(0)`), not with
   the initial value of the controller's variable; the controller memory starts with that value (`Memory(id__, 5)`).
@@ -625,6 +661,7 @@ the generator).
 
 ## 26. Termination of the controller: option 2 instead of the exception (25 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: Rule 19 ends with the exception `\<Theta>_{end} Skip`; the memory has no `end` branch.
 - CSP-M: `[|{|terminate|}|> SKIP`; `terminate` is not in the synchronisation set with the memory.
 - This generator (option 2, decision 1 of Fang, 25 Nov 2026; as RC2Z did before): `terminate` is in the
@@ -635,6 +672,8 @@ the generator).
 - Status: adopted.
 
 ## 27. setL and setR of the required variables (26 Nov 2026; updated 30 Nov 2026)
+
+- Category (1 Dec 2026): (c).
 
 (Written for the fix release of main, generator issue OO, 26 Nov 2026; on main entries 20-26 are absent. Rewritten
 30 Nov 2026 for generator issue QQ.)
@@ -661,6 +700,8 @@ the generator).
 - Status: adopted 26 Nov 2026 (fix of generator issue OO); by use since 30 Nov 2026 (fix of generator issue QQ).
 
 ## 28. Chapter 4 Rule 25: the synchronisation of the machine with Skip (26 Nov 2026; updated 27 Nov 2026)
+
+- Category (1 Dec 2026): (a) for `shared` (Alvaro, 27 Nov 2026); the generator's own errors are fixed.
 
 (Written for the fix releases of main, generator issue PP, 26 and 27 Nov 2026; on main entries 20-26 are absent.)
 
@@ -696,6 +737,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ### 29. (M1) Initial values of the platform variables
 
+- Category (1 Dec 2026): (b), to ask Alvaro.
 - Manual: Rule 1, Rule 12 (`modMemory`): the memory starts with the initial values; no step forwards them to the
   controllers.
 - CSP-M: `set_v!init ->` for every platform variable with an initial value, in front of composeControllers (66-75),
@@ -710,6 +752,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ### 30. (M2) Unconnected events of a controller are hidden
 
+- Category (1 Dec 2026): (b), to ask Alvaro (the module-level form of entry 23).
 - Manual: Rule 15 (`renamingController`) and Rule 16 do not hide unconnected events.
 - CSP-M: `RenamingControllerChanset` (454-474) hides the events of a controller that are not connected.
 - This generator (29 Nov 2026): as the CSP-M; the same as entry 23 one level down (renamingController_<c>). Checked
@@ -718,6 +761,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ### 31. (M3) Connection events between controllers are hidden
 
+- Category (1 Dec 2026): (b), to ask Alvaro; manual issue #39.
 - Manual: Rule 14 (`composeControllers`) does not hide them.
 - CSP-M: hidden after composeControllers (`\ diff(intersection,{|terminate|})`, 251-284).
 - This generator (29 Nov 2026): as the CSP-M (composeControllers_<m>). Checked with FDR on mod_term (`sig`).
@@ -725,6 +769,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ### 32. (M4) The second direction of a bidirectional asynchronous connection
 
+- Category (1 Dec 2026): (b), to ask Alvaro.
 - Manual: Rule 17 (`buffer`) uses `c.mult` for the second direction.
 - CSP-M: `c.bidirec` (buffers 300-339).
 - This generator (29 Nov 2026): as the CSP-M (`c.bidirec`; before, RC2Z read `c.bidirect`, not a feature of the
@@ -733,6 +778,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ### 33. (M5) get_v of the platform variables is hidden
 
+- Category (1 Dec 2026): (b), to ask Alvaro.
 - Manual: Rule 1 does not hide `get_v`.
 - CSP-M: `get_v` of every platform variable hidden (and `set_v` unless the assignments are visible), 94-108.
   Observed in the CSP-M that the generator jar writes by default (mod1, 29 Nov 2026): `set_pv` is VISIBLE at the
@@ -744,6 +790,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ## 34. Parameters of an operation definition (28 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: Chapter 4 Rule 19: `nproc(op)({x: op.parameters @ x.name}) = [[opdef]]_STM^nops`, a process with the
   parameters as process parameters; the body reads them directly.
 - CSP-M: the same (`OP_<op>::O__(id__, param_k)`; `set_y!param_k`, `(y==param_k)`); no channels and no memory for a
@@ -767,6 +814,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ## 35. RoboTool's CSP-M: an event named out (28 Nov 2026)
 
+- Category (1 Dec 2026): (d).
 - What happens: RoboTool's validator ACCEPTS a model with an event named `out`, RoboTool's CSP generator GENERATES
   its CSP-M, and FDR's type checker REJECTS that CSP-M. Inside the CSP-M modules the model's channel `out` hides the
   constructor `out` of the library's datatype `InOut`, so `e.out` becomes `e.<the channel out>`.
@@ -798,6 +846,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ## 36. Timed features in the untimed semantics (29 Nov 2026; on every level since 29 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual: the untimed semantics (Section 4.1, Chapter 4 Rules 1-73) has no rule for clocks, `since(C)`,
   `sinceEntry(S)`, `wait`, clock resets `#C`, statement deadlines `<{d}` or transition deadlines; its functions
   `vars` and `usedVariables` mention deadlines (Rule 49: `vars(t.deadline)`) but no rule gives them a meaning. They
@@ -831,6 +880,7 @@ implemented (test models mod1, mod_term, mod_op).
 
 ## 37. Statement sequences: the variables are read for the whole sequence and again for each statement (29 Nov 2026; CORRECTED AS THE CSP-M 30 Nov 2026)
 
+- Category (1 Dec 2026): (c).
 - Manual, read literally: a transition action (Chapter 4 Rule 54) and a state action are translated "in context",
   Rule 65: `[[s]]_ctx = readState(usedVariables(s), [[s]])` (the reads of every variable that s uses, then s). For a
   sequence, Rule 70 translates each statement again in context: `[[s1 ; s2]] = [[s1]]_ctx ; [[s2]]_ctx`. So the
