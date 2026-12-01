@@ -336,6 +336,16 @@ transition) and then read again by each statement (docs/SEMANTICS_DIFFERENCES.md
 models with sequences or parentheses whose statements read variables (report claude-context
 robochart-isacircus-gen/reports/2026-11-30-item4-seq-reads.md); the ITP Trans-core configurations still give the
 results of the paper.
+
+1 Dec 2026, branch controller-layer (Fang) / generator problem 4, item 2.3 (case split in the Trans-core lemma)
+createTransitionsCoreAsActionPara sets caseSplitTerms of Transc_<nc> (metamodel ActionPara, new) to guardSplitTerms(nc):
+the variables and record fields of an enumeration type used by the guards, and those of type boolean when one guard
+uses two or more of them. CONDITION (option (b) of Fang, 1 Dec 2026): if a guard of nc contains anything else than such
+terms, enumeration and boolean literals, logical connectives, parentheses and (in)equality between atoms (a function
+call, an arithmetic or size comparison, ...), no term is split. The Trans-core template prints, for a paragraph with
+terms, deadlock_free_enum (the deadlock_free' before atLeast0_atMost_Suc was added, AG-dev Proof_Methods.thy) and
+"case_tac t1; ...; simp add: atLeast0_atMost_Suc" instead of deadlock_free'. Checked on per-machine scratch theories
+(AgriRobot UVCController speed, pub; Executive exec): proved, where deadlock_free' fails. Other lemmas unchanged.
 ******************************/
 
 
@@ -6091,6 +6101,7 @@ operation RC!NodeContainer createTransitionsCoreAsActionPara(): Z!ActionPara{
 	self.~transPrefix = "Transc_";
 
 	var trans;
+	var caseTerms = guardSplitTerms(self); //generator problem 4, item 2.3 (see guardSplitTerms)
 	
 	var tran_seq = new Sequence<Z!CircusAction>;
 	tran_seq = Sequence{};
@@ -6192,7 +6203,9 @@ operation RC!NodeContainer createTransitionsCoreAsActionPara(): Z!ActionPara{
 	//the node parameter is n__id (23 Nov 2026, issue NN; before n, captured by a constant n of the model)
 	Trans.declList.decls.add(createVarDeclfromString("n__id", "NIDS_"+self.FQN()));
 
-	return Trans.createActionPara("Transc_" + self.FQN());	
+	var transcPara = Trans.createActionPara("Transc_" + self.FQN());
+	for(e in caseTerms){ transcPara.caseSplitTerms.add(e.createExpr()); }
+	return transcPara;
 }
 
 operation createTruePred(): Z!TruePred{
@@ -9557,4 +9570,128 @@ operation checkNoUnresolvedProxies(){
 		throw "Unresolved references in the RoboChart model (" + problems.size()
 			+ "); the files they point to were not loaded:\n" + problems.concat("\n");
 	}
+}
+
+
+//Generator problem 4, item 2.3 (30 Nov and 1 Dec 2026, decisions of Fang; reports in claude-context
+//robochart-isacircus-gen/reports/2026-11-30-problem4.md and 2026-11-30-item23-list-and-design.md): the terms that the
+//deadlock-freedom lemma of Transc_<nc> splits on (template circusM2T_HOLCSP_trans_core.egl: deadlock_free_enum, then
+//case_tac on each term, then simp with atLeast0_atMost_Suc). Terms: references to variables (also constants and
+//parameters) and record fields r.f whose type is an enumeration; and those of type boolean, but only when one guard
+//uses two or more distinct boolean terms (e.g. b /\ not active, b == active); a single boolean b with guards b and
+//not b is left to deadlock_free' (2.2), which proves it. Option (b) of Fang (1 Dec 2026): if any guard of nc contains
+//anything else than these terms, enumeration and boolean literals, logical connectives (and, or, not, implies, iff),
+//parentheses and equality or inequality between such atoms (e.g. a function call, an arithmetic or a size
+//comparison), the result is empty and the lemma is printed as before. Each term once (by splitTermKey), in the order
+//of the transitions.
+operation guardSplitTerms(nc: RC!NodeContainer): Sequence{
+	var enumTerms = new Sequence;
+	var boolTerms = new Sequence;
+	var keys = new Sequence;
+	var multiBool = false;
+	for(t in nc.transitions){
+		if(t.condition.isDefined()){
+			var atoms = new Sequence;
+			if(not splittableGuard(t.condition, atoms)){
+				return new Sequence;
+			}
+			var guardBoolKeys = new Sequence;
+			for(a in atoms){
+				var key = splitTermKey(a);
+				if(isEnumTerm(a)){
+					if(not keys.includes(key)){ keys.add(key); enumTerms.add(a); }
+				}
+				else if(isBoolTerm(a)){
+					if(not guardBoolKeys.includes(key)){ guardBoolKeys.add(key); }
+					if(not keys.includes(key)){ keys.add(key); boolTerms.add(a); }
+				}
+			}
+			if(guardBoolKeys.size() >= 2){ multiBool = true; }
+		}
+	}
+	var res = new Sequence;
+	res.addAll(enumTerms);
+	if(multiBool){ res.addAll(boolTerms); }
+	return res;
+}
+
+//true iff e is built only from split terms, enumeration and boolean literals, logical connectives, parentheses and
+//(in)equality between atoms; the split terms found are added to atoms
+operation splittableGuard(e: Any, atoms: Sequence): Boolean{
+	if(e.isTypeOf(RC!ParExp)){
+		return splittableGuard(e.exp, atoms);
+	}
+	if(e.isTypeOf(RC!And) or e.isTypeOf(RC!Or) or e.isTypeOf(RC!Implies) or e.isTypeOf(RC!Iff) or e.isTypeOf(RC!Not)){
+		for(c in e.eContents()){
+			if(c.isKindOf(RC!Expression) and not splittableGuard(c, atoms)){ return false; }
+		}
+		return true;
+	}
+	if(e.isTypeOf(RC!Equals) or e.isTypeOf(RC!Different)){
+		for(c in e.eContents()){
+			if(c.isKindOf(RC!Expression) and not splittableAtom(c, atoms)){ return false; }
+		}
+		return true;
+	}
+	if(e.isTypeOf(RC!BooleanExp)){
+		return true;
+	}
+	if(isBoolTerm(e)){
+		atoms.add(e);
+		return true;
+	}
+	return false;
+}
+
+operation splittableAtom(e: Any, atoms: Sequence): Boolean{
+	if(e.isTypeOf(RC!ParExp)){
+		return splittableAtom(e.exp, atoms);
+	}
+	if(e.isTypeOf(RC!EnumExp) or e.isTypeOf(RC!BooleanExp)){
+		return true;
+	}
+	if(isEnumTerm(e) or isBoolTerm(e)){
+		atoms.add(e);
+		return true;
+	}
+	return false;
+}
+
+operation isSplitTermShape(e: Any): Boolean{
+	return (e.isTypeOf(RC!RefExp) and e.ref.isKindOf(RC!Variable)) or (e.isTypeOf(RC!Selection) and e.member.isKindOf(RC!Field));
+}
+
+operation isEnumTerm(e: Any): Boolean{
+	if(not isSplitTermShape(e)){ return false; }
+	var ty = e.rcType();
+	return ty.isDefined() and ty.isTypeOf(RC!TypeRef) and ty.ref.isTypeOf(RC!Enumeration);
+}
+
+operation isBoolTerm(e: Any): Boolean{
+	if(not isSplitTermShape(e)){ return false; }
+	var ty = e.rcType();
+	if(ty.isUndefined()){ return false; }
+	var r = ty;
+	if(ty.isTypeOf(RC!TypeRef)){ r = ty.ref; }
+	return r.isKindOf(RC!PrimitiveType) and r.name.toLowerCase() = "boolean";
+}
+
+//The key is built from names only: toString() of an EObject computes its identity hash, which changes the iteration
+//order of hash-based sets elsewhere in the transformation (seen 1 Dec 2026: the order of generated declarations and
+//of the machines of a controller changed in many models).
+operation splitTermKey(e: RC!Expression): String{
+	if(e.isTypeOf(RC!RefExp)){
+		return "ref:" + e.ref.name + "@" + namePath(e.ref.eContainer());
+	}
+	if(e.isTypeOf(RC!Selection)){
+		return "sel:" + splitTermKey(e.receiver) + "." + e.member.name;
+	}
+	return "other";
+}
+
+operation namePath(o: Any): String{
+	if(o.isUndefined()){ return ""; }
+	var n = "";
+	if(o.hasProperty("name") and o.name.isDefined()){ n = o.name; }
+	return namePath(o.eContainer()) + "/" + n;
 }

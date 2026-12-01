@@ -280,6 +280,15 @@
         <details key="czt" value="Deviation from CZT: CZT has no generator annotations on paragraphs. This metamodel carries one optional string on an action paragraph, so that a warning found in the model-to-model step can be printed next to the paragraph it concerns and read by the caller from the Z model; it has no meaning in Circus."/>
       </eAnnotations>
     </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="caseSplitTerms" upperBound="-1"
+        eType="#//Expr" containment="true">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Terms for a case split in the proof of the paragraph, or empty. Added on 30 Nov 2026 by Fang (generator problem 4, item 2.3; claude-context robochart-isacircus-gen/reports/2026-11-30-problem4.md). RC2Z sets it on a Transc_ paragraph (guardSplitTerms): the variables and record fields of an enumeration type that the guards of its transitions use, and those of type boolean when one guard uses two or more of them, each once; empty when a guard contains anything else than these terms, literals, logical connectives and equality (e.g. a function call or an arithmetic comparison). The Trans-core template proves the deadlock freedom of such a paragraph with deadlock_free_enum followed by a case_tac on each term. It does not change the meaning of the paragraph."/>
+      </eAnnotations>
+      <eAnnotations source="http://www.robocalc.circus/Circus/deviation">
+        <details key="czt" value="Deviation from CZT: CZT action paragraphs carry no proof hints. This metamodel carries a list of expressions on an action paragraph, so that the model-to-model step, which knows the RoboChart types, can tell the proof template which terms to split on; it has no meaning in Circus."/>
+      </eAnnotations>
+    </eStructuralFeatures>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ChannelPara" eSuperTypes="#//Para">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">

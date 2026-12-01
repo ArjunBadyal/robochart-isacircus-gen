@@ -251,7 +251,12 @@ where
 	
 lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf:
   "deadlock_free\<^sub>S\<^sub>K\<^sub>I\<^sub>P\<^sub>S (\<sqinter> n \<in> UNIV. [%=actpara.name.word%]\<cdot>n)  "
+[%if(actpara.caseSplitTerms.size() > 0){%]
+  apply (deadlock_free_enum P_def: [%=actpara.name.word%].simps)
+  apply ([%=actpara.caseSplitTerms.collect(e|"case_tac \"" + e.parseExpr() + "\"").concat("; ")%]; simp add: atLeast0_atMost_Suc)
+[%}else{%]
   apply (deadlock_free' P_def: [%=actpara.name.word%].simps)
+[%}%]
   done
   
 lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample:
