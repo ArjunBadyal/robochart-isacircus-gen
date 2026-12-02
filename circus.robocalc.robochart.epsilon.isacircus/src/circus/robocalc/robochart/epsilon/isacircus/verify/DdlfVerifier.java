@@ -21,9 +21,10 @@ import java.util.regex.Pattern;
  *     apply (ddlf_timeout X_ddlf (deadlock_free_trans P_def: ...)) followed by done; the theory prints
  *     DDLF_EXPECTED n and one line DDLF_RESULT name PROVED|ORACLE|FAILED|TIMEOUT|MISSING per lemma.
  *     Only these lines decide: a lemma without a line is "not checked".
- *  2. For every FAILED lemma whose done failed with "Failed to finish proof ... goal (N subgoals)": one load of a
+ *  2. For every FAILED lemma without a definite counterexample in the first load (see 5) whose done failed with "Failed to finish proof ... goal (N subgoals)": one load of a
  *     copy in which that done is replaced by N lines "sledgehammer [provers = ...] k" (k = 1..N) and oops.
- *     The first suggestion per subgoal is taken in full (including its "using ..." part).
+ *     Provers cvc5, vampire, e (decision of Fang, 2 Dec 2026, for memory: with seven provers ex10 reached the
+ *     memory guard). The first suggestion per subgoal is taken in full (including its "using ..." part).
  *  3. If every remaining subgoal of a lemma got a suggestion, its done is replaced in the real file by one line
  *     "subgoal <suggestion>" per subgoal and done; the file is loaded again and only DDLF_RESULT PROVED counts.
  *     The lines of a lemma that is not PROVED in this recheck are taken back.
@@ -37,7 +38,7 @@ import java.util.regex.Pattern;
 public class DdlfVerifier {
 
     public static final String SLEDGEHAMMER =
-        "sledgehammer [provers = \"cvc5 verit z3 e spass vampire zipperposition\"]";
+        "sledgehammer [provers = \"cvc5 vampire e\"]";
 
     public enum Verdict { DEADLOCK_FREE, COUNTEREXAMPLE, INCONCLUSIVE }
 
@@ -227,6 +228,14 @@ public class DdlfVerifier {
                     lr.detail = "proof method stopped by its time limit";
                     break;
                 case "FAILED": {
+                    String ce = first.counterexample.get(ceName(lr.name));
+                    if (ce != null) {
+                        // a definite counterexample (nitpick, not potentially spurious, or quickcheck) in the first
+                        // load: no sledgehammer (decision of Fang, 2 Dec 2026)
+                        lr.verdict = Verdict.COUNTEREXAMPLE;
+                        lr.detail = "counterexample found in the first load; sledgehammer not run";
+                        break;
+                    }
                     Integer n = first.subgoals.get(lr.name);
                     Lemma l = lemmas.get(lr.name);
                     if (n != null && l != null && l.doneLine > 0) {
@@ -255,7 +264,7 @@ public class DdlfVerifier {
 
         // counterexamples (from the first load: X_findcounterexample runs nitpick and quickcheck in every load)
         for (LemmaReport lr : rep.lemmas.values()) {
-            String cname = lr.name.substring(0, lr.name.length() - "_ddlf".length()) + "_findcounterexample";
+            String cname = ceName(lr.name);
             lr.counterexampleTimeout = first.timeouts.get(cname);
             String ce = first.counterexample.get(cname);
             if (ce == null) continue;
@@ -267,6 +276,12 @@ public class DdlfVerifier {
             }
         }
         return rep;
+    }
+
+    /** The findcounterexample lemma that belongs to a _ddlf lemma (same machine). */
+    static String ceName(String ddlf) {
+        String b = ddlf.endsWith("_ddlf") ? ddlf.substring(0, ddlf.length() - "_ddlf".length()) : ddlf;
+        return b + "_findcounterexample";
     }
 
     private void hammerAndWriteBack(Path thy, List<String> original, Map<String, Lemma> lemmas,
