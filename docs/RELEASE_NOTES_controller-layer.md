@@ -74,6 +74,32 @@ variables. Before, the variables of the whole sequence were read first (on a tra
 statements read variables: GasAnalysis, LRE, DTI MakePlan, the AgriRobot publisher, several regression models); the
 ITP Trans-core configurations give the results of the paper as before.
 
+## Fixed: Verify (deadlock-freedom check of the Trans core)
+
+Three problems of Verify in the version released on main (`RunIsabelleHandler`, plugin 1.0.0.202611271208 and
+earlier), found on 1 Dec 2026 (report `reports/2026-12-01-method-split-test.md` in claude-context):
+
+1. The sledgehammer proof was cut at `by `: `extractTryThis` took the text from "by " on, so a suggestion
+   `using Mode.exhaust by blast` was written back as `by blast` and its facts were lost (on the AgriRobot Executive
+   the written-back `by blast` does not prove the goal).
+2. After writing the sledgehammer proof back into the file, Verify reported DEADLOCK FREE without loading the file
+   again, so a written-back proof that fails was reported as a success.
+3. Only the first `_ddlf` lemma of the file and only its first remaining subgoal were handled; the other lemmas
+   (one per state machine) and the other subgoals were not.
+
+Now (`verify/DdlfVerifier`, shared by the plugin and the batch tool `dev-tools` `DdlfCheck`): every `_ddlf` lemma
+and every remaining subgoal is handled; the full "Try this:" proof is taken (with its `using …` part); after the
+write-back the file is loaded again and only a DDLF_RESULT PROVED line counts (lines of a lemma that is not proved
+are taken back). The verdict per lemma is DEADLOCK FREE, COUNTEREXAMPLE (nitpick, not potentially spurious, or
+quickcheck in the lemma's `_findcounterexample`) or INCONCLUSIVE (everything else).
+
+Time limit (decision of Fang, 2 Dec 2026): the proof method of each lemma (and `find_counterexample`) runs under
+`ddlf_timeout` (RC_HOL-CSP `Proof_Methods`, 60 s; loading the definitions is not limited); a method stopped by it is
+reported as TIMEOUT, verdict INCONCLUSIVE, and sledgehammer is not tried. The whole Verify run has only a wide safety
+limit (2 h) and a memory guard (stops when MemAvailable falls below 1500 MB); the check runs on the Isabelle server
+started by the plugin and is stopped through the server's `cancel` command. Before, each load of the theory had a
+fixed time limit and the process was killed.
+
 ## Known limitations
 
 - IsaCircus output of a model with two or more controllers or with a module: all action paragraphs are in the

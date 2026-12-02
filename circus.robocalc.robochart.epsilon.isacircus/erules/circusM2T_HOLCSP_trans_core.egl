@@ -251,12 +251,12 @@ where
 	
 lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf:
   "deadlock_free\<^sub>S\<^sub>K\<^sub>I\<^sub>P\<^sub>S (\<sqinter> n \<in> UNIV. [%=actpara.name.word%]\<cdot>n)  "
-  apply (deadlock_free_trans P_def: [%=actpara.name.word%].simps)
+  apply (ddlf_timeout [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf \<open>deadlock_free_trans P_def: [%=actpara.name.word%].simps\<close>)
   done
   
 lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample:
   "deadlock_free\<^sub>S\<^sub>K\<^sub>I\<^sub>P\<^sub>S (\<sqinter> n \<in> UNIV. [%= actpara.name.word%]\<cdot>n)"
-  apply (find_counterexample P_def: [%= actpara.name.word%].simps)
+  apply (ddlf_timeout [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample \<open>find_counterexample P_def: [%= actpara.name.word%].simps\<close>)
   nitpick
   quickcheck
   oops
@@ -270,17 +270,25 @@ end
 PROVED (the theorem exists and depends on no oracle, e.g. no sorry), ORACLE <names>, FAILED (the theorem exists but
 its proof failed) or MISSING (no such theorem). A lemma without a line (the run stopped, timed out or broke off
 before this point) counts as not checked. DDLF_EXPECTED gives the number of lines to expect. Counting
-rule: claude-context robochart-isacircus-gen/CLAUDE.md, Proof-side notes.*]
+rule: claude-context robochart-isacircus-gen/CLAUDE.md, Proof-side notes.
+Time limit (2 Dec 2026, Fang): the proof method of each lemma runs under ddlf_timeout (RC_HOL-CSP Proof_Methods,
+default 60 s, Timeout.apply around the evaluation of the method's first result; loading the definitions is not
+limited). A method stopped by the limit prints DDLF_TIMEOUT <lemma> <time>, is recorded and leaves the goal unchanged
+(so done fails; the method does not raise an error, which in a batch run would stop the theory); for a lemma that is not
+proved and was recorded, the line is TIMEOUT <time> instead of FAILED or MISSING (verdict: inconclusive). The same
+wrapper limits find_counterexample in the findcounterexample lemma (its DDLF_TIMEOUT line has no DDLF_RESULT).*]
 ML \<open>
   fun ddlf_result name =
     let
+      val base = Long_Name.base_name name
+      val timeout_line = Option.map (fn t => "DDLF_RESULT " ^ name ^ " TIMEOUT " ^ Time.message t)
       val line =
         (case try (Proof_Context.get_thms \<^context>) name of
-          NONE => "DDLF_RESULT " ^ name ^ " MISSING"
+          NONE => the_default ("DDLF_RESULT " ^ name ^ " MISSING") (timeout_line (DDLF_Timeout.take base))
         | SOME thms =>
             (case try Thm_Deps.all_oracles thms of
-              NONE => "DDLF_RESULT " ^ name ^ " FAILED"
-            | SOME [] => "DDLF_RESULT " ^ name ^ " PROVED"
+              NONE => the_default ("DDLF_RESULT " ^ name ^ " FAILED") (timeout_line (DDLF_Timeout.take base))
+            | SOME [] => (DDLF_Timeout.take base; "DDLF_RESULT " ^ name ^ " PROVED")
             | SOME oras => "DDLF_RESULT " ^ name ^ " ORACLE " ^
                 space_implode "," (map (fn ((n, _), _) => n) oras)))
     in writeln line end

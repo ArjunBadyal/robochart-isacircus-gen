@@ -43,3 +43,23 @@ Warnings of `RC2Z.eol` (attribute `generatorNote` of the Z model, read by `Gener
 name clash of functions of imported packages, GG; the exit-action check of composite states was removed on
 23 Nov 2026) are printed as lines `GENERATOR WARNING: ...` after the model-to-model step;
 they do not stop GenAll.
+
+## DdlfCheck: batch deadlock-freedom check of Trans-core theories
+
+`dev-tools/run.sh DdlfCheck [--out DIR] [--safety SECONDS] [--in-place] THY...` checks generated Trans-core
+theories with the same logic as the plugin's Verify (class `verify/DdlfVerifier`): load the theory; for every
+`_ddlf` lemma that the method leaves with remaining subgoals, sledgehammer on each subgoal (one extra load of a copy);
+write the full suggestions back (`subgoal using … by …`, one per subgoal) and load again; only a DDLF_RESULT PROVED
+line counts. Verdicts: DEADLOCK FREE, COUNTEREXAMPLE (nitpick, not potentially spurious, or quickcheck in the
+`_findcounterexample` lemma), INCONCLUSIVE (method time limit, method failed, no sledgehammer proof, recheck failed).
+
+- Each THY is copied into `DIR/<n>/` (default `ddlf-check-out`) and checked there; the input is not changed. With
+  `--in-place` the file itself is checked and the proofs are written back into it.
+- Isabelle: `isabelle process_theories -l RC_HOL-CSP -O -f THY`, one load at a time, through
+  `dev-tools/isabelle-run.sh` (setsid; records the process groups of all descendants and stops exactly those;
+  memory guard MEMMIN, default 2500 MB of MemAvailable; safety limit `--safety`, default 7200 s per load). The time
+  limit of the proof methods themselves is in the theory (`ddlf_timeout`, 60 s, RC_HOL-CSP `Proof_Methods`).
+- Output: per lemma the verdict, the DDLF_RESULT of the first load and of the recheck, the sledgehammer suggestions,
+  the lines written back and whether `find_counterexample` was stopped by its time limit; the table
+  `DIR/summary.tsv`; the logs in `DIR/logs/` (`<theory>.<n>.log` and `.procs`).
+- Needs RC_HOL-CSP with `ddlf_timeout` and `deadlock_free_trans` (AG-dev `Proof_Methods.thy`).
