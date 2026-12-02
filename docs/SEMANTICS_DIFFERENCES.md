@@ -749,6 +749,11 @@ implemented (test models mod1, mod_term, mod_op).
   order of the variables, for the variables with an initial value). Checked with FDR on mod1: the first version
   without it differed (M starts with `set_pv.1`), the second agrees.
 - Kind: difference in meaning (what a controller reads before the first write). Status: decided, to ask Alvaro.
+- Related (2 Dec 2026): [UoY-RoboStar/robochart-csp-gen#123](https://github.com/UoY-RoboStar/robochart-csp-gen/issues/123)
+  (pointed out by Pedro under robochart-reference #56) reports a deadlock of exactly this initialisation prefix.
+  This generator copies the prefix from the CSP-M, so a module whose platform has two or more variables with initial
+  values deadlocks in the same way. This is predicted by reading only; it has not been checked with FDR, and mod1 has
+  only one such variable. To be changed together with the CSP-M once #123 is decided.
 
 ### 30. (M2) Unconnected events of a controller are hidden
 
