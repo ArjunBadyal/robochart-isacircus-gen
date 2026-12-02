@@ -52,8 +52,9 @@ declared, used or not. The output of models without references to other files is
 Required constants (JJ, fixed 29 Nov 2026, 204b98e): the constants of the required interfaces of a state machine
 are declared as consts, each name once (a constant that a controller declares and a machine requires is declared by
 the controller only). Before, a state machine without controller that requires a constant did not load (the LRE models
-of the ITP paper: "Extra variables on rhs" in the fixrec of Trans). Now itp_lre loads (HOL-CSP; the Trans core up to
-its deadlock-freedom lemma, which is not proved, as expected for guards over real numbers and constants); itp_lre2d
+`LRE/lre_beh.rct` and `LRE_2D_coordToPair/lre_beh.rct`, neither of which is the ITP input; the ITP LRE model is
+`Test1/lre_beh_complete.rct`: "Extra variables on rhs" in the fixrec of Trans). Now LRE/lre_beh.rct (not ITP) loads (HOL-CSP; the Trans core up to
+its deadlock-freedom lemma, which is not proved, as expected for guards over real numbers and constants); LRE_2D_coordToPair/lre_beh.rct (not the ITP input)
 gets past Trans and stopped at ncCoreBehaviour on a different issue (QQ, fixed, below). Full regression: all other
 models unchanged.
 
@@ -61,7 +62,7 @@ Write synchronisation of a required variable in a flat machine (QQ, fixed 30 Nov
 required variable that a guard reads, ncCoreBehaviour uses `setL_v` (Rule 41); it was declared only for machines
 with a composite state (OO) and printed without its value. Now `setL_v` and `setR_v` of a required variable are
 declared when the output uses them (docs/SEMANTICS_DIFFERENCES.md entry 27). The write synchronisation agrees with
-RoboTool's CSP-M. Full regression: only itp_lre2d changes; its HOL-CSP theory now loads.
+RoboTool's CSP-M. Full regression: only LRE_2D_coordToPair/lre_beh.rct (not the ITP input) changes; its HOL-CSP theory now loads.
 
 Known limitations: a model with very many channels may not load in Isabelle on a machine with 15 GB (AgriRobot.rct,
 996 channel constructors: killed by the OOM killer).

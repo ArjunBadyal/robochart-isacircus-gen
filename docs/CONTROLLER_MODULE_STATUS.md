@@ -588,7 +588,7 @@ Checked on 25 Nov 2026 (dev-tools GenAll, generator controller-layer, uncommitte
 - Models without controller (41 of the regression list: c1-c6, c8, c9, c9b, flat and full Adaptation_Plan,
   Legitimate, ex10, ex12, d1-d3, the ITP configurations, the regression tests): the same tokens as f242344 in every
   HOL-CSP, Trans-core and IsaCircus theory; 89 files identical, 28 the same tokens in another order, which two runs
-  of f242344 itself also show (c6, d1, itp_tb_ddlf). itp_lre, itp_lre2d fail in the M2M step, as on f242344. The
+  of f242344 itself also show (c6, d1, itp_tb_ddlf). LRE/lre_beh.rct (not ITP), LRE_2D_coordToPair/lre_beh.rct (not the ITP input) fail in the M2M step, as on f242344. The
   Trans-core theories of the ITP configurations are identical, so the ITP proof theories are not affected (not rerun).
 - Controller models: ctl2 (71 s), the running example obsDetect (44 s), robot_ctrl (c0e67a0 `example_robot.rct`,
   45 s), DDLK (193 s) load in Isabelle; ctl_comp stopped at a machine-level defect (CONTROLLER_PLAN 8; UPDATED 28 Nov 2026:

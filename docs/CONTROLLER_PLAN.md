@@ -1046,13 +1046,13 @@ Known limitations carried into the release (stage A, 1a):
   To be handled when the IsaCircus template is ported to the new repository.
 - two references to one definition: supported, test pending;
 - set-typed variables (BB). JJ FIXED 29 Nov 2026 (204b98e; the constants of the required interfaces of a state
-  machine are declared, once per name; itp_lre loads, itp_lre2d gets past Trans). QQ FIXED 30 Nov 2026 (found 29 Nov 2026
-  with itp_lre2d): a required variable written by a node and read by a guard of a machine WITHOUT a composite state
+  machine are declared, once per name; LRE/lre_beh.rct (not ITP) loads, LRE_2D_coordToPair/lre_beh.rct (not the ITP input) gets past Trans). QQ FIXED 30 Nov 2026 (found 29 Nov 2026
+  with LRE_2D_coordToPair/lre_beh.rct (not the ITP input)): a required variable written by a node and read by a guard of a machine WITHOUT a composite state
   gets `setL_v` in the write synchronisation of ncCoreBehaviour (Rule 41, pw /\ qr), but `setL_v` was declared only
   when the machine has a composite state (OO), and the relation printed it without its value; Isabelle stopped at the
   fixrec of ncCoreBehaviour. Fix (decision of Fang): setL_v and setR_v of a required variable are declared by use
   (SEMANTICS_DIFFERENCES 27); the write synchronisation itself is as RoboTool's CSP-M (LRE_Beh). Full regression:
-  only itp_lre2d changes; its HOL-CSP theory loads (2:45, peak 7.5 GB). HH FIXED 29 Nov 2026 (fix (a), change record in RC2Z.eol; tests AG-dev
+  only LRE_2D_coordToPair/lre_beh.rct (not the ITP input) changes; its HOL-CSP theory loads (2:45, peak 7.5 GB). HH FIXED 29 Nov 2026 (fix (a), change record in RC2Z.eol; tests AG-dev
   `robochart-models/regression-tests/hh/`);
 - a model with many channels may not load on a 15 GB machine: AgriRobot.rct (module, 996 constructors of
   `chan_event`) generates, Isabelle is killed by the OOM killer at the typerep instance of `chan_event` (peak about
