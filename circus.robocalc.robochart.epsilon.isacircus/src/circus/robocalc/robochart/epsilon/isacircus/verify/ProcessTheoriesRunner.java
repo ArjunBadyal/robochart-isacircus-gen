@@ -36,7 +36,18 @@ public class ProcessTheoriesRunner implements TheoryRunner {
         String base = thy.getFileName().toString().replaceFirst("\\.thy$", "");
         Path logFile = logDir.resolve(base + "." + count + ".log");
         List<String> cmd = new ArrayList<>();
-        for (String w : template) {
+        // process_theories copies each -f file into a private Draft folder, so a theory imported by plain name from
+        // the same folder (the common theory of the per-machine output, 3 Dec 2026) is found only if it is given
+        // with -f too: those files are inserted before "-f {thy}", the imported ones first
+        List<Path> deps = localImports(thy, new ArrayList<>());
+        for (int i = 0; i < template.size(); i++) {
+            String w = template.get(i);
+            if (w.equals("{thy}") && i > 0 && template.get(i - 1).equals("-f")) {
+                for (Path d : deps) {
+                    cmd.add(d.toAbsolutePath().toString());
+                    cmd.add("-f");
+                }
+            }
             cmd.add(w.replace("{thy}", thy.toAbsolutePath().toString())
                      .replace("{log}", logFile.toAbsolutePath().toString())
                      .replace("{safety}", String.valueOf(safetySeconds)));
@@ -50,7 +61,7 @@ public class ProcessTheoriesRunner implements TheoryRunner {
         Result res = new Result();
         List<String> lines = Files.exists(logFile)
             ? Files.readAllLines(logFile, StandardCharsets.UTF_8) : new ArrayList<>();
-        res.messages.addAll(parse(lines));
+        res.messages.addAll(parse(lines, base));
         Path procs = logDir.resolve(logFile.getFileName() + ".procs");
         if (Files.exists(procs)) {
             for (String l : Files.readAllLines(procs, StandardCharsets.UTF_8)) {
@@ -72,10 +83,30 @@ public class ProcessTheoriesRunner implements TheoryRunner {
     }
 
     private static final Pattern HEADER =
-        Pattern.compile("^(\\w+(?: \\w+)?) \\(line (\\d+) of \"[^\"]*\"\\):\\s*$");
+        Pattern.compile("^(\\w+(?: \\w+)?) \\(line (\\d+) of \"([^\"]*)\"\\):\\s*$");
+    private static final Pattern IMPORTS = Pattern.compile("(?s)\\bimports\\b(.*?)\\bbegin\\b");
+    private static final Pattern NAME = Pattern.compile("\"([^\"]+)\"|([A-Za-z][\\w.'-]*)");
 
-    /** Messages of the batch output: a header "Kind (line N of "file"):" followed by text up to a blank line. */
-    static List<IsaMessage> parse(List<String> lines) {
+    /** The theories that thy imports by plain name from its own folder, recursively, each before its importers. */
+    static List<Path> localImports(Path thy, List<Path> acc) throws IOException {
+        Matcher m = IMPORTS.matcher(new String(Files.readAllBytes(thy), StandardCharsets.UTF_8));
+        if (!m.find()) return acc;
+        Matcher n = NAME.matcher(m.group(1));
+        while (n.find()) {
+            String name = n.group(1) != null ? n.group(1) : n.group(2);
+            if (name.contains(".") || name.contains("/")) continue;   // session-qualified (RC_HOL-CSP.X, HOL.Real)
+            Path dep = thy.toAbsolutePath().getParent().resolve(name + ".thy");
+            if (Files.exists(dep) && !acc.contains(dep)) {
+                localImports(dep, acc);
+                acc.add(dep);
+            }
+        }
+        return acc;
+    }
+
+    /** Messages of the batch output: a header "Kind (line N of "file"):" followed by text up to a blank line. Messages
+     *  of another theory file (e.g. the imported common theory) get line -1, so that no lemma of thy claims them. */
+    static List<IsaMessage> parse(List<String> lines, String base) {
         List<IsaMessage> res = new ArrayList<>();
         String kind = null;
         int line = -1;
@@ -86,6 +117,8 @@ public class ProcessTheoriesRunner implements TheoryRunner {
                 if (text != null) res.add(new IsaMessage(kind, line, text.toString()));
                 kind = m.group(1).equals("Output") ? "writeln" : m.group(1).toLowerCase();
                 line = Integer.parseInt(m.group(2));
+                String file = m.group(3);
+                if (!(file.endsWith("/" + base + ".thy") || file.equals(base + ".thy"))) line = -1;
                 text = new StringBuilder();
                 continue;
             }
