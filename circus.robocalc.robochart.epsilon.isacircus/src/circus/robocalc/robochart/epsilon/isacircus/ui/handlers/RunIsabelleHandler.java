@@ -253,8 +253,9 @@ public class RunIsabelleHandler extends AbstractHandler {
           ~/.isacircus/isabelle_path; each is the path of the isabelle executable (…/bin/isabelle);
        2. isabelle in RoboTool's PATH;
        3. isabelle in the PATH of a login shell (bash -lc "command -v isabelle"), which reads the user's profile;
-       4. common install locations: ~/Isabelle*/bin/isabelle, ~/Isabelle/Isabelle* /bin/isabelle, /opt/Isabelle*,
-          /usr/local/Isabelle*, ~/Applications/Isabelle*.app/bin/isabelle (macOS); the newest name first.
+       4. common install locations, bin/isabelle in the folders Isabelle<version> of the home folder, of ~/Isabelle,
+          of /opt, of /usr/local and of ~/Applications (Isabelle<version>.app, macOS); releases before release
+          candidates, then the newest name first. The console names the executable found (TASK 1).
        If none is found, the error says where to set the path. */
     static final String SETTING_FILE = System.getProperty("user.home") + "/.isacircus/isabelle_path";
 
@@ -284,7 +285,13 @@ public class RunIsabelleHandler extends AbstractHandler {
                 { "/opt", "Isabelle" }, { "/usr/local", "Isabelle" }, { home + "/Applications", "Isabelle" } }) {
             File[] ds = new File(dirPat[0]).listFiles((d, n) -> n.startsWith(dirPat[1]));
             if (ds == null) continue;
-            java.util.Arrays.sort(ds, (x, y) -> y.getName().compareTo(x.getName()));
+            // releases before release candidates (Isabelle2025-RC3 would otherwise come before Isabelle2025-2),
+            // then the newest name first
+            java.util.Arrays.sort(ds, (x, y) -> {
+                boolean rx = x.getName().contains("-RC"), ry = y.getName().contains("-RC");
+                if (rx != ry) return rx ? 1 : -1;
+                return y.getName().compareTo(x.getName());
+            });
             for (File d : ds) {
                 File exe = new File(d, "bin/isabelle");
                 if (exe.isFile() && exe.canExecute()) candidates.add(exe);
