@@ -100,6 +100,21 @@ limit (2 h) and a memory guard (stops when MemAvailable falls below 1500 MB); th
 started by the plugin and is stopped through the server's `cancel` command. Before, each load of the theory had a
 fixed time limit and the process was killed.
 
+Fixes of 3 Dec 2026 (Fang's RoboTool test of plugin 1.0.0.202612022207):
+
+- On the Isabelle server (the plugin's path) a lemma whose proof fails is not entered at all ("Bad context for
+  command lemma -- using reset state"), so its DDLF_RESULT was MISSING and Verify reported INCONCLUSIVE without trying
+  sledgehammer (Executive exec) or described a counterexample as "lemma not found" (ex10). A MISSING lemma with a
+  "Failed to finish proof" error in its lines is now FAILED with that number of subgoals, as on the batch path; both
+  paths were checked to give the same verdicts and the same write-back (Executive, ex10, ex12).
+- Isabelle not found when RoboTool is started from the desktop (PATH of the desktop session): Verify now looks for
+  `isabelle` in this order: the setting (file `~/.isacircus/isabelle_path` with the path of `.../bin/isabelle` on its
+  first line, or the environment variable `ISACIRCUS_ISABELLE`, or `-Disacircus.isabelle=<path>` after `-vmargs` in
+  `eclipse.ini`), RoboTool's PATH, the PATH of a login shell, then `Isabelle<version>/bin/isabelle` in the home folder,
+  `~/Isabelle`, `/opt`, `/usr/local`, `~/Applications` (releases before release candidates). If none is found, the
+  message says where it looked and where to set the path. The console shows the executable used (TASK 1).
+- Batch path (dev-tools DdlfCheck): the common theory that a per-machine file imports is given to process_theories too.
+
 ## Changed: the Trans core is generated per state machine (3 Dec 2026)
 
 Decisions of Fang of 2 and 3 Dec 2026 (claude-context `robochart-isacircus-gen/reports/2026-12-02-per-machine-design.md`,
