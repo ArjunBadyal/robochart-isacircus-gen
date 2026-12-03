@@ -251,7 +251,16 @@
     <eStructuralFeatures xsi:type="ecore:EReference" name="freeTypes" upperBound="-1"
         eType="#//Freetype" containment="true"/>
   </eClassifiers>
-  <eClassifiers xsi:type="ecore:EClass" name="Para" abstract="true" eSuperTypes="#//Term"/>
+  <eClassifiers xsi:type="ecore:EClass" name="Para" abstract="true" eSuperTypes="#//Term">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="owner" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The component of the RoboChart model that this paragraph belongs to, or unset. Added on 3 Dec 2026, decision of Fang (2 Dec 2026), for the per-machine output: the templates of the common theory, the Trans core and the stm core of each state machine (circusM2T_HOLCSP_common.egl, circusM2T_HOLCSP_machine_trans_core.egl, circusM2T_HOLCSP_stm_core.egl, splitByMachine.eol) sort the paragraphs by it; before, the owner could only be guessed from the name suffix _&lt;FQN&gt;, which is ambiguous when the FQN of one machine is a suffix of another's. RC2Z.eol sets it when it creates a paragraph (markOwner, from currentOwner): the FQN of the state machine (of the instance, for a StateMachineRef) for the paragraphs of a machine, including the inner node containers of its composite states; &quot;controller &lt;FQN&gt;&quot;, &quot;operation &lt;FQN&gt;&quot; or &quot;module &lt;FQN&gt;&quot; for those of a controller, an operation definition or a module; unset for the paragraphs of no component (types, constants, functions, the channel terminate). It is not printed in any output and does not change the meaning of the paragraph; the full HOL-CSP and IsaCircus templates do not read it."/>
+      </eAnnotations>
+      <eAnnotations source="http://www.robocalc.circus/Circus/deviation">
+        <details key="czt" value="Deviation from CZT: CZT has no owner on paragraphs. This metamodel carries one optional string on every paragraph so that the model-to-text step can split the output by state machine; it has no meaning in Circus."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="Box">
     <eLiterals name="AxBox"/>
     <eLiterals name="OmitBox" value="1"/>

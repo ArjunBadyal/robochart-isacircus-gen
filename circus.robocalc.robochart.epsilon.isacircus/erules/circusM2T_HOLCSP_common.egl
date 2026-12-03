@@ -1,0 +1,71 @@
+[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/reports/
+2026-12-02-per-machine-design.md 2.1). The common theory of the per-machine output: what the Trans-core and
+stm-core theories of all machines of the model share, once: the given types, the enumerations, the records with the
+discrete cpo instance of their _ext type, the constants and functions (the paragraphs without owner, see
+splitByMachine.eol). No chan_event, no assume, guar, SSTOP, no node identifiers. The discrete cpo instances of
+int, nat, bool, real and char are in the library (RC_HOL-CSP.Discrete_Cpo_Instances), not here, so that the
+theories generated for several models can be imported together. The printing code is that of the full HOL-CSP
+template (imported; the full HOL-CSP output itself is unchanged).*]
+[%import "circusM2T_HOLCSP.egl";%][%import "splitByMachine.eol";%]theory HOLCSP_common_[%=baseName%]_[%=ts%]
+	imports "RC_HOL-CSP.RoboChart_Library" "RC_HOL-CSP.Discrete_Cpo_Instances" HOL.Real
+begin
+
+subsection \<open> Types, constants and functions of [%=baseName%] \<close>
+[%
+var sectParas = z.eContents.select(s|s.instanceOf(Z!ZSect)).at(0).paraList.paras;
+for(gp in sectParas.select(s|s.instanceOf(Z!GivenPara))){%]
+type_synonym [%=gp.nameList.names.at(0).word%] = nat
+[%}
+for(freepara in sectParas.select(s|s.instanceOf(Z!FreePara) and (s.owner.isUndefined() or s.owner = ""))){
+	var enumType = freepara.freetypeList.freeTypes.at(0);%]
+
+datatype [%=enumType.name.word%] =
+	[%for(bran in enumType.branchList.branches){%]
+	"[%=bran.name.word%]"[%=bran.branchArgs()%] [%if(hasMore){%] |
+ [%}}%]
+
+instantiation [%=enumType.name.word%] :: discrete_cpo
+begin
+
+definition below_[%=enumType.name.word%]_def:
+  "(x__a::[%=enumType.name.word%]) \<sqsubseteq> y__a \<longleftrightarrow> x__a = y__a"
+
+instance proof
+qed (rule below_[%=enumType.name.word%]_def)
+end
+[%}
+var axParas = sectParas.select(s|s.instanceOf(Z!AxPara));
+for(ap in axParas.select(p|p.box = Z!Box#SchBox)){%]
+
+record [%=ap.zSchText.declList.decls.at(0).name.word%] =
+[%for(vardecl in ap.zSchText.declList.decls.at(0).expr.schText.declList.decls){%]
+	"[%=vardecl.nameList.names.at(0).word%]" :: "[%=vardecl.expr.parseExpr()%]"
+[%}%]
+
+instantiation [%=ap.zSchText.declList.decls.at(0).name.word%]_ext :: (type) discrete_cpo
+begin
+
+definition below_[%=ap.zSchText.declList.decls.at(0).name.word%]_ext_def [simp]:
+  "(x__a::'a [%=ap.zSchText.declList.decls.at(0).name.word%]_ext) \<sqsubseteq> y__a \<longleftrightarrow> x__a = y__a"
+
+instance
+  by standard (simp)
+end
+[%}
+if(axParas.select(p|p.box = Z!Box#AxBox).size()>0){%]
+
+\<comment> \<open>constant and function declaration/definition\<close>
+[%for(ap in axParas.select(p|p.box = Z!Box#AxBox)){
+	if(ap.zSchText.pred.isDefined()){%]
+definition [%=ap.zSchText.declList.decls.at(0).nameList.names.at(0).word%] :: "[%=ap.zSchText.declList.decls.at(0).expr.parseExpr()%]"
+where "[%=ap.zSchText.declList.decls.at(0).nameList.names.at(0).word%] = [%=ap.zSchText.pred.rightExpr.exprList.exprs.at(0).parseExpr()%]"
+	[%} else{%]
+consts [%=ap.zSchText.declList.decls.at(0).nameList.names.at(0).word%] :: "[%=ap.zSchText.declList.decls.at(0).expr.parseExpr()%]"
+	[%}%]
+[%}%]
+[%}%]
+[%for(p in unownedComponentParas()){%]
+ML \<open>error "GENERATOR ERROR: paragraph [%=p.name.word%] has no owner (RC2Z.eol); the per-machine split cannot place it"\<close>
+[%}%]
+
+end

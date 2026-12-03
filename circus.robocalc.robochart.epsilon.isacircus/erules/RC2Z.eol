@@ -407,6 +407,14 @@ To extend the operation createchanParaNC() by adding two channels: aviol and gvi
 TBD: Rule 55 and Rule 68
 ******************************/
 
+//Owner of the paragraphs (3 Dec 2026, decision of Fang; attribute owner of Para in circus_metamodel.ecore; reports/2026-12-02-per-machine-ownership.md):
+//the component whose paragraphs are being created: the FQN of a state machine, "controller <FQN>", "operation <FQN>"
+//or "module <FQN>"; "" outside any component (types, constants, functions, the channel terminate). Set by the four
+//translation operations of the components (createModuleAsProcessPara, createControllerAsProcessPara,
+//createStateMachineDefAsActionPara, createOperationDefAsActionPara), which restore the previous value at their end;
+//read by markOwner in the operations that create paragraphs. Used only by the templates of the per-machine output.
+var currentOwner = "";
+
 //Defensive check (generator issue C, 5 Nov 2026): a reference into another file that was not resolved is an
 //EMF proxy without attributes; translated, it gives empty names (_out, __in) and no channel declarations.
 //The plugin loads the files the model depends on (RctLoader); stop here if anything is still unresolved.
@@ -1411,6 +1419,8 @@ operation createVarDecl(c: RC!Variable):Z!VarDecl{
 
 //CSP Rule 1
 operation createModuleAsProcessPara(m: RC!RCModule): Z!ProcessPara{
+	var prevOwner = currentOwner;
+	currentOwner = "module " + m.FQN();
 	m.createchanParaModule();
 	var rpNode = platformNodeOf(m);
 	var rp = platformDefOf(m);
@@ -1516,7 +1526,9 @@ operation createModuleAsProcessPara(m: RC!RCModule): Z!ProcessPara{
 		actionParaSeq.add(action_para);
 	}
 	var basicProcess = actionParaSeq.createBasicProcess("module_action_" + m.FQN());
-	return basicProcess.createProcessPara("module_proc_" + m.FQN(), true);
+	var moduleProc = basicProcess.createProcessPara("module_proc_" + m.FQN(), true);
+	currentOwner = prevOwner;
+	return moduleProc;
 }
 
 //the platform of a module (a RoboticPlatformDef or a RoboticPlatformRef, as a node of the module) and its definition
@@ -2159,6 +2171,8 @@ operation isOpParameter(v: Any): Boolean{
 
 //Rule 19
 operation createControllerAsProcessPara(c: RC!ControllerDef): Z!ProcessPara{
+	var prevOwner = currentOwner;
+	currentOwner = "controller " + c.FQN();
 
 	//declare channels for controller c, this is not covered RoboChart manual
 	c.createchanParaCtrl();
@@ -2271,7 +2285,9 @@ operation createControllerAsProcessPara(c: RC!ControllerDef): Z!ProcessPara{
 	var basicProcess = actionParaSeq.createBasicProcess(mainActionname);
 
 	//is this a basic process? although actionParaSeq contains two actionparas
-	return basicProcess.createProcessPara("controller_proc_" + c.FQN(), true);
+	var controllerProc = basicProcess.createProcessPara("controller_proc_" + c.FQN(), true);
+	currentOwner = prevOwner;
+	return controllerProc;
 	//true means it is a BasicProcss
 	
 }
@@ -2644,6 +2660,9 @@ operation operationsNote(c: RC!ControllerDef, para: Z!ActionPara){
 
 //Rule 25
 operation createStateMachineDefAsActionPara(stm: RC!StateMachineDef): Z!ActionPara{
+	//the FQN of the machine, of the instance when it is translated as the instance of a StateMachineRef (enterInstance)
+	var prevOwner = currentOwner;
+	currentOwner = stm.FQN();
 
 	//declare Constants, this is not covered in RoboChart manual
 	declareConstants(stm);
@@ -2695,7 +2714,9 @@ operation createStateMachineDefAsActionPara(stm: RC!StateMachineDef): Z!ActionPa
 	
 	action = createParallelAction(cs, action, sharedVarMemory(stm).name.word.createCallAction()).createHideAction(sharedVarHide.includingAll(sharedConstSync).asSequence());
 	
-	return action.createActionPara("stm_" + stm.FQN());
+	var stmPara = action.createActionPara("stm_" + stm.FQN());
+	currentOwner = prevOwner;
+	return stmPara;
 }
 
 //Rule 26, the return type is different from the manual (Z!ChannelSet)
@@ -2719,6 +2740,8 @@ operation getsetChannels(stm: RC!StateMachineDef): Set<String>{
    parameters the paragraph is a ParamAction over param_<p> (printed stm_op_<FQN>\<cdot>param_p...), and so is
    varMemory_<FQN>. Before, the paragraph stateful_<FQN> was built and deleted, and the parameters were not bound. */
 operation createOperationDefAsActionPara(op: RC!OperationDef): Z!ActionPara{
+	var prevOwner = currentOwner;
+	currentOwner = "operation " + op.FQN();
 	//the constants of the operation (consts, as for machines and controllers, decision 7); 29 Nov 2026, found with
 	//ChemicalDetector's changeDirection (const lv); before, they were used but not declared
 	declareConstants(op);
@@ -2743,7 +2766,9 @@ operation createOperationDefAsActionPara(op: RC!OperationDef): Z!ActionPara{
 	if(params.size() > 0){
 		action = action.opParamAction(params);
 	}
-	return action.createActionPara("stm_op_" + op.FQN());
+	var opPara = action.createActionPara("stm_op_" + op.FQN());
+	currentOwner = prevOwner;
+	return opPara;
 }
 
 //a ParamAction over the parameters of an operation definition (names opParamName), around the action self
@@ -3732,7 +3757,8 @@ operation Z!Freetype createEnumTypePara(): Z!FreePara{
 	var freePara = new Z!FreePara;
 	freePara.freetypeList =  new Z!ZFreetypeList;
 	freePara.freetypeList.freeTypes.add(self);
-	
+	freePara.markOwner();
+
 	return freePara;
 }
 
@@ -4504,7 +4530,8 @@ operation createChannelPara(
 	
 	chanDeclPara.declList.decls = Sequence{};
 	chanDeclPara.name = para_name.createZName();
-	
+	chanDeclPara.markOwner();
+
 	return chanDeclPara;
 }
 
@@ -4525,7 +4552,8 @@ operation Sequence<String> createChannelPara(
 	chanDeclPara.declList.decls.add(decl);
 
 	chanDeclPara.name = para_name.createZName();
-	
+	chanDeclPara.markOwner();
+
 	return chanDeclPara;
 }
 
@@ -4538,8 +4566,9 @@ operation Sequence<String> createChannelPara(
 	
 	var decl = self.createChannelDecl();
 	chanDeclPara.declList.decls = Sequence{decl};
-		
+
 	chanDeclPara.name = para_name.createZName();
+	chanDeclPara.markOwner();
 	return chanDeclPara;
 }
 
@@ -5948,7 +5977,8 @@ operation Z!CircusChannelSet createChanSetPara(name: String): Z!ChannelSetPara{
 	var para = new Z!ChannelSetPara;
 	para.name = name.createZName();
 	para.channelSet = self;
-	
+	para.markOwner();
+
 	return para;
 }
 
@@ -7120,8 +7150,18 @@ operation Z!CircusAction createActionPara(name: String): Z!ActionPara{
 	var para = new Z!ActionPara;
 	para.name = name.createZName();
 	para.circusAction = self;
-	
+	para.markOwner();
+
 	return para;
+}
+
+//Owner of the paragraphs (3 Dec 2026, decision of Fang; attribute owner of Para in circus_metamodel.ecore; reports/2026-12-02-per-machine-ownership.md):
+//the paragraph gets the component being translated (currentOwner), if any
+operation Z!Para markOwner(): Z!Para{
+	if(currentOwner <> ""){
+		self.owner = currentOwner;
+	}
+	return self;
 }
 
 
@@ -7299,7 +7339,8 @@ operation createSStopActionPara(): Z!ActionPara{
 	//this is a PrefixingAction
 	
 	actionPara.circusAction = createPrefixingAction(commu, callAction);
-	
+	actionPara.markOwner();
+
 	return actionPara;
 }
 

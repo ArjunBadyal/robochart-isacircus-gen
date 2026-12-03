@@ -1,0 +1,152 @@
+[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/reports/
+2026-12-02-per-machine-design.md 2.3). The stm core of ONE state machine (variable machine: its FQN, the owner of
+its paragraphs, splitByMachine.eol): the semantics of the machine itself, without memory and without controller:
+the node identifiers, the node processes, Trans, composeNodes and ncCoreBehaviour (Chapter 4 Rule 41) of the
+machine; for a composite state also the inner levels (their nodes, composeNodes, ncCoreBehaviour and ncBehaviour,
+which the composite node calls). Not included: Transc (in the Trans core), the outer ncBehaviour, machineBody, the
+memories (Memory_, varMemory_, sharedVarMemory_, stateful_), stm_ and everything of the controller. chan_event has
+only the channels that these paragraphs and the channel sets they name use (and share, aviol, gviol for SSTOP,
+assume, guar). The event names are those of the full HOL-CSP (for a machine of a controller the connection names of
+the controller; decision of Fang, 2 Dec 2026: variant (ii) of CONTROLLER_PLAN 7.10 later). The printing code is
+that of the full HOL-CSP template (imported), whose output is unchanged; the order of the paragraphs is the same.*]
+[%import "circusM2T_HOLCSP.egl";%][%import "splitByMachine.eol";%][%var CHAN_EVENT_PLUGIN_THRESHOLD = 80;%]theory HOLCSP_stm_core_[%=machine%]_[%=ts%]
+	imports "HOLCSP_common_[%=baseName%]_[%=ts%]"
+begin
+
+subsection \<open> stm core of the state machine [%=machine%] \<close>
+[%
+var nodeKinds = Sequence{"Inactive_", "InactiveJct_", "InactiveFn_", "Termination_", "Active_", "Activation_",
+	"Behaviour_", "During_", "Exiting_", "Entering_", "Interrupted_", "RunEntered_"};
+var mine = machineParas(machine).select(p|p.isTypeOf(Z!ActionPara));
+var selected = mine.select(p|p.name.word.startsWith("Trans_") or p.name.word.startsWith("composeNodes_")
+	or p.name.word.startsWith("ncCoreBehaviour_")
+	or (p.name.word.startsWith("ncBehaviour_") and p.name.word <> "ncBehaviour_" + machine)
+	or nodeKinds.exists(k|p.name.word.startsWith(k)));
+var notSelected = mine.excludingAll(selected);
+//names of action paragraphs called by the selected ones but not selected (e.g. an operation called in an entry action)
+var used = usedNames(selected);
+var missing = allParas().select(p|p.isTypeOf(Z!ActionPara) and not selected.includes(p) and used.includes(p.name.word));
+var chanSets = chanSetParasFor(used);
+used.add("aviol"); used.add("gviol");
+var chans = chanDeclsFor(used).select(c|c.at(0) <> "share");
+var chanEventPluginsOff = chans.size() + 1 > CHAN_EVENT_PLUGIN_THRESHOLD;
+for(freepara in machineFreeParas(machine)){
+	var enumType = freepara.freetypeList.freeTypes.at(0);%]
+
+datatype [%=enumType.name.word%] =
+	[%for(bran in enumType.branchList.branches){%]
+	"[%=bran.name.word%]"[%=bran.branchArgs()%] [%if(hasMore){%] |
+ [%}}%]
+
+instantiation [%=enumType.name.word%] :: discrete_cpo
+begin
+
+definition below_[%=enumType.name.word%]_def:
+  "(x__a::[%=enumType.name.word%]) \<sqsubseteq> y__a \<longleftrightarrow> x__a = y__a"
+
+instance proof
+qed (rule below_[%=enumType.name.word%]_def)
+end
+[%}%]
+
+\<comment> \<open>Channel Declaration: the channels that the paragraphs below use ([%=chans.size() + 1%] constructors)\<close>
+[%if(chanEventPluginsOff){%]\<comment> \<open>chan_event has [%=chans.size() + 1%] constructors, more than the threshold [%=CHAN_EVENT_PLUGIN_THRESHOLD%] of the generator: the datatype plugins code, transfer and quickcheck (quickcheck_random, quickcheck_exhaustive, quickcheck_bounded_forall, quickcheck_full_exhaustive, quickcheck_narrowing) are switched off, because with them the definition of the datatype exhausts the memory. Therefore quickcheck on goals over values of chan_event and code generation for chan_event are not available.\<close>
+[%}%]datatype [%if(chanEventPluginsOff){%](plugins del: code transfer quickcheck_random quickcheck_exhaustive quickcheck_bounded_forall quickcheck_full_exhaustive quickcheck_narrowing) [%}%]chan_event  =
+"share"[%if(chans.size() > 0){%] |[%}%]
+[%for(c in chans){ var chandecl = c.at(1);%]
+"[%=c.at(0)%]" [%if(chandecl.expr.parseExpr() = "SYNCH"){%]  [%} else{%] [%if(chandecl.expr.parseExpr() = "Value"){%]"real"[%} else {%][%=chandecl.expr.chanArgs()%]" [%}} if(hasMore){%] |[%}%]
+[%}%]
+[%for(chansetpara in chanSets){%]
+
+definition [%= chansetpara.name.word%] :: "chan_event set" where "[%= chansetpara.name.word%] = [%=chansetpara.channelSet.expr.parseExpr()%]"
+[%}%]
+
+abbreviation "assume b__a Q__a P__a \<equiv> (if b__a then P__a else aviol \<rightarrow> Q__a)"
+abbreviation "guar b__a P__a \<equiv> (if b__a then P__a else gviol \<rightarrow> STOP)"
+abbreviation "SSTOP \<equiv> SSTOP_aux share"
+[%for(p in missing){%]
+ML \<open>error "GENERATOR ERROR: [%=p.name.word%] is used by the stm core of [%=machine%] but is not part of it (owner [%=p.owner%]); not supported by the per-machine split yet"\<close>
+[%}%]
+[*The order of the full HOL-CSP template (circusM2T_HOLCSP.egl, 15 Nov 2026): Trans, then the nodes container by
+  container, innermost first, the inner levels after the nodes of their container, then the rest.*]
+[%
+var nidsMap = new Map;
+for(fp in allParas().select(p|p.isTypeOf(Z!FreePara))){
+	var ft = fp.freetypeList.freeTypes.at(0);
+	if(ft.name.word.startsWith("NIDS_")){
+		var nodes = new Sequence;
+		for(bran in ft.branchList.branches){ nodes.add(bran.name.word.substring(4)); }
+		nidsMap.put(ft.name.word.substring(5), nodes);
+	}
+}
+var containers = machineFreeParas(machine).collect(fp|fp.freetypeList.freeTypes.at(0).name.word).select(w|w.startsWith("NIDS_")).collect(w|w.substring(5));
+var containersInnermostFirst = containers.sortBy(c | 0 - c.containerDepth(nidsMap));
+var innerParaNames = new Set;
+for(c in containers.select(c | c.containerDepth(nidsMap) > 0)){
+	innerParaNames.add("composeNodes_" + c);
+	innerParaNames.add("ncCoreBehaviour_" + c);
+	innerParaNames.add("ncBehaviour_" + c);
+}
+var gparas = selected;%]
+
+locale actions
+begin
+[%for(actpara in gparas.select(ap|ap.name.word.startsWith("Trans_"))){%]
+fixrec [%= actpara.name.word%] :: "[%=actpara.paramType()%] \<rightarrow> chan_event process"
+where
+[simp del] :\<open>[%= actpara.name.word%]\<cdot>n__id =
+	[%=parseActionOrMarker(actpara.circusAction, actpara)%] \<close>
+[%}%]
+[%for(cont in containersInnermostFirst){%]
+[%for(nd in nidsMap.get(cont)){%]
+[%if(nidsMap.containsKey(nd)){
+	for(np in gparas.select(ap|ap.name.word = "Behaviour_" + nd)){
+		out.print(generatorNoteComment(np));
+	}
+	for(kind in Sequence{"RunEntered_", "During_", "Behaviour_"}){
+		for(actpara in gparas.select(ap|ap.name.word = kind + nd)){%]
+
+fixrec [%= actpara.name.word%] :: "chan_event process"
+where
+[simp del] :\<open>[%= actpara.name.word%] =
+	[%=parseActionOrMarker(actpara.circusAction, actpara)%] \<close>
+[%		}
+	}
+}%]
+fixrec
+	[%for(actpara_nd in gparas.select(ap|ap.name.word.isParaOfNode(nd) and not ap.name.word.isCompositePart(nd, nidsMap))){%]
+[%= actpara_nd.name.word%] :: "chan_event process"[%if(hasMore){%] and [%}%]
+	[%}%]
+where
+	[%for(actpara_nd in gparas.select(ap|ap.name.word.isParaOfNode(nd) and not ap.name.word.isCompositePart(nd, nidsMap))){%]
+[simp del] :\<open>[%= actpara_nd.name.word%] =
+	[%=parseActionOrMarker(actpara_nd.circusAction, actpara_nd)%] \<close> [%if(hasMore){%] | [%}%]
+
+	[%}%]
+[%}%]
+[%if(cont.containerDepth(nidsMap) > 0){
+	for(kind in Sequence{"composeNodes_", "ncCoreBehaviour_", "ncBehaviour_"}){
+		for(actpara in gparas.select(ap|ap.name.word = kind + cont)){%]
+
+fixrec [%= actpara.name.word%] :: "chan_event process"
+where
+[simp del] :\<open>[%= actpara.name.word%] =
+	[%=parseActionOrMarker(actpara.circusAction, actpara)%] \<close>
+[%		}
+	}
+}%]
+[%}%]
+[%for(actpara in gparas.select(ap|not (ap.name.word.startsWith("Trans_") or innerParaNames.includes(ap.name.word)
+	or nodeKinds.exists(k|ap.name.word.startsWith(k))))){%]
+[%=generatorNoteComment(actpara)%]
+fixrec [%= actpara.name.word%] :: "[%= actpara.actionWithSig()%]chan_event process"
+where
+[simp del] :\<open>[%= actpara.nameWithSig()%] =
+	[%=parseActionOrMarker(actpara.circusAction, actpara)%] \<close>
+[%}%]
+
+end
+[*not in the stm core (memory, Transc, outer behaviour): [%=notSelected.collect(p|p.name.word).concat(", ")%]*]
+\<comment> \<open>Not in the stm core: [%=notSelected.collect(p|p.name.word).concat(", ")%]\<close>
+
+end

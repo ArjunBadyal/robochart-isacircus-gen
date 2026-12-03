@@ -1,0 +1,117 @@
+/* Per-machine output (3 Dec 2026, decisions of Fang of 2 and 3 Dec 2026; claude-context
+   robochart-isacircus-gen/reports/2026-12-02-per-machine-design.md, -ownership.md).
+   Shared by circusM2T_HOLCSP_common.egl, circusM2T_HOLCSP_machine_trans_core.egl and circusM2T_HOLCSP_stm_core.egl.
+   The paragraphs are sorted by the attribute owner of Para (circus_metamodel.ecore), which RC2Z.eol sets when it
+   creates a paragraph: the FQN of the state machine for the paragraphs of a machine (an inner node container of a
+   composite state belongs to its machine); "controller <FQN>", "operation <FQN>" or "module <FQN>" for the
+   paragraphs of a controller, an operation definition or a module; unset for the paragraphs that belong to no
+   component (types, constants, functions; the channel terminate). An FQN contains no blank. */
+
+operation isMachineOwner(o: Any): Boolean{
+	return o.isDefined() and o <> "" and not o.contains(" ");
+}
+
+//all paragraphs: those of the section and those inside the Basic Process of a process paragraph (controller)
+@cached
+operation allParas(): Sequence{
+	var res = new Sequence;
+	var sect = Z!ZSect.all().first();
+	for(p in sect.paraList.paras){
+		res.add(p);
+		if(p.isTypeOf(Z!ProcessPara) and p.circusProcess.isDefined() and p.circusProcess.isKindOf(Z!BasicProcess)){
+			for(q in p.circusProcess.paraList.paras){
+				if(not res.includes(q)){ res.add(q); }
+			}
+		}
+	}
+	return res;
+}
+
+//an operation definition: its Transc paragraphs get a Trans core of their own (as in the Trans core of the whole model
+//before 3 Dec 2026, docs/OPERATIONS_TRANS_CORE.md); it has no stm core
+operation isOperationOwner(o: Any): Boolean{
+	return o.isDefined() and o.startsWith("operation ");
+}
+
+//the FQN in an owner ("operation <FQN>" -> <FQN>), for the names of files and theories
+operation ownerFQN(o: String): String{
+	if(isOperationOwner(o)){ return o.substring(10); }
+	return o;
+}
+
+//the state machines of the model, in the order of their first paragraph
+@cached
+operation machineOwners(): Sequence{
+	var res = new Sequence;
+	for(p in allParas()){
+		if(isMachineOwner(p.owner) and not res.includes(p.owner)){ res.add(p.owner); }
+	}
+	return res;
+}
+
+operation machineParas(m: String): Sequence{
+	return allParas().select(p|p.owner = m);
+}
+
+//the names that occur in the given paragraphs outside their own declarations (every ZName in them)
+operation usedNames(paras: Collection): Set{
+	var s = new Set;
+	for(p in paras){
+		collectNames(p, s);
+	}
+	return s;
+}
+
+//every ZName below e (eContents recursively; eAllContents is a Java iterator, which select does not take)
+operation collectNames(e: Any, s: Set){
+	if(e.isKindOf(Z!ZName) and e.word.isDefined()){ s.add(e.word); }
+	for(c in e.eContents()){ collectNames(c, s); }
+}
+
+//the channel set paragraphs named in the given names, closed under the names in their definitions
+operation chanSetParasFor(names: Set): Sequence{
+	var res = new Sequence;
+	var changed = true;
+	while(changed){
+		changed = false;
+		for(cs in allParas().select(p|p.isTypeOf(Z!ChannelSetPara))){
+			if(names.includes(cs.name.word) and not res.exists(r|r.name.word = cs.name.word)){
+				res.add(cs);
+				names.addAll(usedNames(Sequence{cs.channelSet}));
+				changed = true;
+			}
+		}
+	}
+	//in the order of the section
+	return allParas().select(p|res.includes(p));
+}
+
+//the channels to declare: every channel whose name is in names, at its first declaration in the order of the
+//channel paragraphs (as chanOwners of the Trans-core template); a sequence of pairs Sequence{name, ChannelDecl}
+operation chanDeclsFor(names: Set): Sequence{
+	var res = new Sequence;
+	var seen = new Set;
+	for(cp in allParas().select(p|p.isTypeOf(Z!ChannelPara))){
+		for(d in cp.declList.decls){
+			for(c in d.channelNameList.names){
+				if(names.includes(c.word) and not seen.includes(c.word)){
+					seen.add(c.word);
+					res.add(Sequence{c.word, d});
+				}
+			}
+		}
+	}
+	return res;
+}
+
+//the free types (NIDS) of a machine
+operation machineFreeParas(m: String): Sequence{
+	return machineParas(m).select(p|p.isTypeOf(Z!FreePara));
+}
+
+//a paragraph of the model without owner that is a component paragraph (action, channel, channel set) is an error
+//of the generator: the split cannot place it; reported by the templates as a GENERATOR ERROR comment
+operation unownedComponentParas(): Sequence{
+	return allParas().select(p|(p.isTypeOf(Z!ActionPara) or p.isTypeOf(Z!ChannelSetPara))
+		and (p.owner.isUndefined() or p.owner = ""));
+}

@@ -32,7 +32,9 @@ Example (Legitimate, templates and RC2Z.eol of the working tree):
 
 The generated theory can then be checked with `isabelle process_theories -l RC_HOL-CSP -f <file>.thy`.
 By default only the HOL-CSP template is run; with `alltemplates` also `circusM2T.egl`
-(`IsaCircus_enriched_<base>_<tag>.thy`) and `circusM2T_HOLCSP_trans_core.egl` (`HOLCSP_trans_core_<base>_<tag>.thy`),
+(`IsaCircus_enriched_<base>_<tag>.thy`) and the per-machine output (3 Dec 2026): `HOLCSP_common_<base>_<tag>.thy` and,
+for each state machine `<m>` (owner of its node identifier type), `HOLCSP_trans_core_<m>_<tag>.thy` and
+`HOLCSP_stm_core_<m>_<tag>.thy` (the Trans core of the whole model is no longer generated),
 on the same Z model, as `CircusM2T.egx` does.
 Each template is caught on its own, as in the plugin (`PartialOutput.java` in the plugin's package
 `...isacircus.m2t`, compiled by `build.sh`): a template that throws writes the text generated so far, with

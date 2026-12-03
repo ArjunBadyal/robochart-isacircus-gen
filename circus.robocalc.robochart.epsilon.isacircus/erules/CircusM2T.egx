@@ -38,12 +38,41 @@ target : "hol-csp_gen/HOLCSP"+ "_" + baseName  + "_" +javaDateString +".thy"
 parameters : Map { "ts" = javaDateString, "baseName" = baseName }
 }
 
-//to create a HOL-CSP for Trans_core and the ddlf lemma
-rule circusM2T_HOLCSP_trans_core
+//Per-machine output (3 Dec 2026, decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/
+//reports/2026-12-02-per-machine-design.md). The Trans core of the whole model (rule circusM2T_HOLCSP_trans_core,
+//one file with the Transc paragraphs of all machines) is no longer generated; circusM2T_HOLCSP_trans_core.egl stays
+//as the printing code of the per-machine Trans core. The machines are the owners (attribute owner of Para, set by
+//RC2Z.eol) of the node identifier types: one rule application per machine, at the first FreePara it owns.
+
+//the types, constants and functions of the model, imported by the per-machine theories
+rule circusM2T_HOLCSP_common
 transform z: Z!Spec {
-template : "circusM2T_HOLCSP_trans_core.egl"
-target : "hol-csp_gen/HOLCSP_trans_core"+ "_" + baseName + "_" +javaDateString +".thy" 
+guard : Z!FreePara.all().exists(p|isMachineOwner(p.owner) or (p.owner.isDefined() and p.owner.startsWith("operation ")))
+template : "circusM2T_HOLCSP_common.egl"
+target : "hol-csp_gen/HOLCSP_common"+ "_" + baseName + "_" +javaDateString +".thy"
 parameters : Map { "ts" = javaDateString, "baseName" = baseName }
+}
+
+//the Trans core of each state machine and of each operation definition, with its ddlf lemmas
+rule circusM2T_HOLCSP_machine_trans_core
+transform p: Z!FreePara {
+guard : (isMachineOwner(p.owner) or (p.owner.isDefined() and p.owner.startsWith("operation "))) and Z!FreePara.all().select(q|q.owner = p.owner).first() = p
+template : "circusM2T_HOLCSP_machine_trans_core.egl"
+target : "hol-csp_gen/HOLCSP_trans_core"+ "_" + p.owner.replace("operation ", "") + "_" +javaDateString +".thy"
+parameters : Map { "ts" = javaDateString, "baseName" = baseName, "machine" = p.owner, "z" = Z!Spec.all().first() }
+}
+
+//the stm core of each state machine (nodes, Trans, composeNodes, ncCoreBehaviour; no memory, no controller)
+rule circusM2T_HOLCSP_stm_core
+transform p: Z!FreePara {
+guard : isMachineOwner(p.owner) and Z!FreePara.all().select(q|q.owner = p.owner).first() = p
+template : "circusM2T_HOLCSP_stm_core.egl"
+target : "hol-csp_gen/HOLCSP_stm_core"+ "_" + p.owner + "_" +javaDateString +".thy"
+parameters : Map { "ts" = javaDateString, "baseName" = baseName, "machine" = p.owner, "z" = Z!Spec.all().first() }
+}
+
+operation isMachineOwner(o: Any): Boolean{
+	return o.isDefined() and o <> "" and not o.contains(" ");
 }
 //rule circusM2T_HOLCSP_AbstractInst
 //transform z: Z!Spec {

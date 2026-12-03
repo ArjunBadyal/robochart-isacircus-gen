@@ -1,0 +1,97 @@
+[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/reports/
+2026-12-02-per-machine-design.md 2.2). The Trans core of ONE state machine (variable machine: its FQN, the owner of
+its paragraphs, splitByMachine.eol), or of one operation definition (machine = "operation <FQN>"): the node identifiers of its node containers, a chan_event with only the channels
+that its Transc paragraphs use (and share, for SSTOP), assume, guar, SSTOP, the locale trans_core_action with its
+Transc paragraphs (one per node container), the two lemmas of each and the DDLF block. It imports the common
+theory of the model. Replaces the Trans core of the whole model (one file with the Transc paragraphs of all
+machines), which is no longer generated (Fang, 2 Dec 2026). The text of each Transc and of its lemmas, and the
+lemma names, are those of that file (printing code of circusM2T_HOLCSP_trans_core.egl, imported).*]
+[%import "circusM2T_HOLCSP_trans_core.egl";%][%import "splitByMachine.eol";%][%var CHAN_EVENT_PLUGIN_THRESHOLD = 80;%]theory HOLCSP_trans_core_[%=ownerFQN(machine)%]_[%=ts%]
+	imports "HOLCSP_common_[%=baseName%]_[%=ts%]"
+begin
+
+subsection \<open> Trans core of [%if(isOperationOwner(machine)){%]the [%=machine%][%}else{%]the state machine [%=machine%][%}%] \<close>
+[%
+var transcs = machineParas(machine).select(p|p.isTypeOf(Z!ActionPara) and p.name.word.startsWith("Transc_"));
+for(freepara in machineFreeParas(machine)){
+	var enumType = freepara.freetypeList.freeTypes.at(0);%]
+
+datatype [%=enumType.name.word%] =
+	[%for(bran in enumType.branchList.branches){%]
+	"[%=bran.name.word%]"[%=bran.branchArgs()%] [%if(hasMore){%] |
+ [%}}%]
+
+instantiation [%=enumType.name.word%] :: discrete_cpo
+begin
+
+definition below_[%=enumType.name.word%]_def:
+  "(x__a::[%=enumType.name.word%]) \<sqsubseteq> y__a \<longleftrightarrow> x__a = y__a"
+
+instance proof
+qed (rule below_[%=enumType.name.word%]_def)
+end
+[%}
+var used = usedNames(transcs);
+used.add("aviol"); used.add("gviol");
+var chans = chanDeclsFor(used).select(c|c.at(0) <> "share");
+var chanEventPluginsOff = chans.size() + 1 > CHAN_EVENT_PLUGIN_THRESHOLD;%]
+
+\<comment> \<open>Channel Declaration: the channels that the Transc paragraphs of [%=ownerFQN(machine)%] use ([%=chans.size() + 1%] constructors)\<close>
+[%if(chanEventPluginsOff){%]\<comment> \<open>chan_event has [%=chans.size() + 1%] constructors, more than the threshold [%=CHAN_EVENT_PLUGIN_THRESHOLD%] of the generator: the datatype plugins code, transfer and quickcheck (quickcheck_random, quickcheck_exhaustive, quickcheck_bounded_forall, quickcheck_full_exhaustive, quickcheck_narrowing) are switched off, because with them the definition of the datatype exhausts the memory. Therefore quickcheck on goals over values of chan_event and code generation for chan_event are not available.\<close>
+[%}%]datatype [%if(chanEventPluginsOff){%](plugins del: code transfer quickcheck_random quickcheck_exhaustive quickcheck_bounded_forall quickcheck_full_exhaustive quickcheck_narrowing) [%}%]chan_event  =
+"share"[%if(chans.size() > 0){%] |[%}%]
+[%for(c in chans){ var chandecl = c.at(1);%]
+"[%=c.at(0)%]" [%if(chandecl.expr.parseExpr() = "SYNCH"){%]  [%} else{%] [%if(chandecl.expr.parseExpr() = "Value"){%]"real"[%} else {%][%=chandecl.expr.chanArgs()%]" [%}} if(hasMore){%] |[%}%]
+[%}%]
+
+abbreviation "assume b__a Q__a P__a \<equiv> (if b__a then P__a else aviol \<rightarrow> Q__a)"
+abbreviation "guar b__a P__a \<equiv> (if b__a then P__a else gviol \<rightarrow> STOP)"
+abbreviation "SSTOP \<equiv> SSTOP_aux share"
+
+locale trans_core_action
+begin
+[%for(actpara in transcs){%]
+fixrec [%= actpara.name.word%] :: "[%=actpara.paramType()%] \<rightarrow> chan_event process"
+where
+[simp del] :\<open>[%= actpara.name.word%]\<cdot>n__id =
+	[%=parseActionOrMarker(actpara.circusAction, actpara)%] \<close>
+
+lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf:
+  "deadlock_free\<^sub>S\<^sub>K\<^sub>I\<^sub>P\<^sub>S (\<sqinter> n \<in> UNIV. [%=actpara.name.word%]\<cdot>n)  "
+  apply (ddlf_timeout [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf \<open>deadlock_free_trans P_def: [%=actpara.name.word%].simps\<close>)
+  done
+
+lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample:
+  "deadlock_free\<^sub>S\<^sub>K\<^sub>I\<^sub>P\<^sub>S (\<sqinter> n \<in> UNIV. [%= actpara.name.word%]\<cdot>n)"
+  apply (ddlf_timeout [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample \<open>find_counterexample P_def: [%= actpara.name.word%].simps\<close>)
+  nitpick
+  quickcheck
+  oops
+
+[%}%]
+end
+
+[*DDLF_RESULT: as in circusM2T_HOLCSP_trans_core.egl (counting rule: claude-context robochart-isacircus-gen/CLAUDE.md,
+Proof-side notes); DDLF_EXPECTED is the number of Transc paragraphs of this machine.*]
+ML \<open>
+  fun ddlf_result name =
+    let
+      val base = Long_Name.base_name name
+      val timeout_line = Option.map (fn t => "DDLF_RESULT " ^ name ^ " TIMEOUT " ^ Time.message t)
+      val line =
+        (case try (Proof_Context.get_thms \<^context>) name of
+          NONE => the_default ("DDLF_RESULT " ^ name ^ " MISSING") (timeout_line (DDLF_Timeout.take base))
+        | SOME thms =>
+            (case try Thm_Deps.all_oracles thms of
+              NONE => the_default ("DDLF_RESULT " ^ name ^ " FAILED") (timeout_line (DDLF_Timeout.take base))
+            | SOME [] => (DDLF_Timeout.take base; "DDLF_RESULT " ^ name ^ " PROVED")
+            | SOME oras => "DDLF_RESULT " ^ name ^ " ORACLE " ^
+                space_implode "," (map (fn ((n, _), _) => n) oras)))
+    in writeln line end
+  val _ = writeln "DDLF_EXPECTED [%=transcs.size()%]"
+[%for(actpara in transcs){%]
+  val _ = ddlf_result "trans_core_action.[%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_ddlf"
+[%}%]
+\<close>
+
+end

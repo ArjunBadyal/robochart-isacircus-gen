@@ -100,6 +100,38 @@ limit (2 h) and a memory guard (stops when MemAvailable falls below 1500 MB); th
 started by the plugin and is stopped through the server's `cancel` command. Before, each load of the theory had a
 fixed time limit and the process was killed.
 
+## Changed: the Trans core is generated per state machine (3 Dec 2026)
+
+Decisions of Fang of 2 and 3 Dec 2026 (claude-context `robochart-isacircus-gen/reports/2026-12-02-per-machine-design.md`,
+`-ownership.md`). In `hol-csp_gen/`, besides the full HOL-CSP (unchanged):
+
+- `HOLCSP_common_<model>_<time>.thy`: the types, enumerations, records, constants and functions of the model, once.
+  The discrete cpo instances of `int`, `nat`, `bool`, `real`, `char` are in the library
+  (`RC_HOL-CSP.Discrete_Cpo_Instances`, AG-dev), not in the generated theory.
+- for each state machine (`<machine>` = its FQN): `HOLCSP_trans_core_<machine>_<time>.thy`, its Trans core (its Transc
+  paragraphs, their two lemmas each and the DDLF block; lemma names as before), and `HOLCSP_stm_core_<machine>_<time>.thy`,
+  its stm core: the node identifiers, the nodes, Trans, composeNodes and ncCoreBehaviour of the machine (for composite
+  states also the inner levels), without memory and without controller. Both import the common theory. Each has a
+  `chan_event` with only the channels its paragraphs use (Executive: Trans core 14 and 19 constructors, stm core 30
+  and 25). Event names as in the full HOL-CSP (for a machine of a controller, the connection names of the controller).
+- The Trans core of the whole model (`HOLCSP_trans_core_<model>_<time>.thy`, all machines in one file) is no longer
+  generated. Verify is run on the Trans core of each machine.
+
+How the paragraphs are sorted: RC2Z records for every paragraph the component it belongs to (new optional attribute
+`owner` of `Para` in `circus_metamodel.ecore`, documented there; templates `circusM2T_HOLCSP_common.egl`,
+`circusM2T_HOLCSP_machine_trans_core.egl`, `circusM2T_HOLCSP_stm_core.egl`, module `splitByMachine.eol`; three rules in
+`CircusM2T.egx`, one application per machine). Not supported yet: an stm core whose nodes call an operation (the
+theory stops with a `GENERATOR ERROR` naming the operation's paragraph).
+
+## Changed: assume scope in the Trans core (3 Dec 2026)
+
+Decision of Fang, 2 Dec 2026 (claude-context `robochart-isacircus-gen/reports/2026-12-02-assume-scope-design.md`,
+`-code.md`). In Transc, the assume of a statement of a transition action now covers the rest of the transition (the
+later statements and `enter_tgt -> Transc(tgt)`), as `assume(I, Trans(n), Body)` of the ITP 2026 paper, and an input
+trigger `e?x` is followed by `assume True (Transc n) ((SSTOP /\ guar True (set_x!x -> Skip)) ; ...)`. With True the
+meaning is unchanged; after a violated invariant the transition no longer continues. Only the Trans core: Trans, the
+nodes and the full HOL-CSP are unchanged. The IsaCircus output also prints the Transc paragraphs, so they change there.
+
 ## Known limitations
 
 - IsaCircus output of a model with two or more controllers or with a module: all action paragraphs are in the
