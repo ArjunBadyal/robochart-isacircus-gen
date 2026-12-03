@@ -1,5 +1,5 @@
-[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/reports/
-2026-12-02-per-machine-design.md 2.3). The stm core of ONE state machine (variable machine: its FQN, the owner of
+[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026;
+docs/TRANS_CORE_AND_PER_MACHINE.md). The stm core of ONE state machine (variable machine: its FQN, the owner of
 its paragraphs, splitByMachine.eol): the semantics of the machine itself, without memory and without controller:
 the node identifiers, the node processes, Trans, composeNodes and ncCoreBehaviour (Chapter 4 Rule 41) of the
 machine; for a composite state also the inner levels (their nodes, composeNodes, ncCoreBehaviour and ncBehaviour,

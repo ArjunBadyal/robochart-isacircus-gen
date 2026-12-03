@@ -1,5 +1,5 @@
-[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/reports/
-2026-12-02-per-machine-design.md 2.1). The common theory of the per-machine output: what the Trans-core and
+[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026;
+docs/TRANS_CORE_AND_PER_MACHINE.md). The common theory of the per-machine output: what the Trans-core and
 stm-core theories of all machines of the model share, once: the given types, the enumerations, the records with the
 discrete cpo instance of their _ext type, the constants and functions (the paragraphs without owner, see
 splitByMachine.eol). No chan_event, no assume, guar, SSTOP, no node identifiers. The discrete cpo instances of

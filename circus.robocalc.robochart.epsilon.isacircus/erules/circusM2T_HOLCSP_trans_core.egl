@@ -270,7 +270,7 @@ end
 PROVED (the theorem exists and depends on no oracle, e.g. no sorry), ORACLE <names>, FAILED (the theorem exists but
 its proof failed) or MISSING (no such theorem). A lemma without a line (the run stopped, timed out or broke off
 before this point) counts as not checked. DDLF_EXPECTED gives the number of lines to expect. Counting
-rule: claude-context robochart-isacircus-gen/CLAUDE.md, Proof-side notes.
+rule: docs/TRANS_CORE_AND_PER_MACHINE.md, Verify.
 Time limit (2 Dec 2026, Fang): the proof method of each lemma runs under ddlf_timeout (RC_HOL-CSP Proof_Methods,
 default 60 s, Timeout.apply around the evaluation of the method's first result; loading the definitions is not
 limited). A method stopped by the limit prints DDLF_TIMEOUT <lemma> <time>, is recorded and leaves the goal unchanged

@@ -443,7 +443,7 @@ action, the marker in the memory and the empty renaming of the connection; ctl2'
 `ctrlMemory_` mismatch and the duplicates. So the controller part of the IsaCircus output is already wrong at these
 places, independently of HOL-CSP (not loaded: no IsaCircus environment).
 
-Operations (defect 9 and issue R): issue R (generator CLAUDE.md, 14 Nov 2026) is the general one: a call statement is
+Operations (defect 9 and issue R): issue R (14 Nov 2026) is the general one: a call statement is
 translated to `CALL__<op>(args)` and no paragraph of that name is generated (`createCallOpActionPara` builds `<op>Call`
 paragraphs whose result is not used). Defect 9 is its controller part: Rule 19 requires, for every operation defined
 in the controller (`c.lOperations`), a process `nproc(op)(params) = [[opdef]]STM^nops` (the operation definition's
@@ -1095,8 +1095,16 @@ Known limitations carried into the release (stage A, 1a):
    (cea6889, checked on agri-robot-demonstrator `one-to-many`): the controller level is refused by the checks
    (RoboTool's validator: "already has a connection"); the module level is accepted and silently wrong (the buffers of
    one source are interleaved, so each output reaches one target only); with `nocheck` the controller level is
-   silently wrong too (many-to-one renaming of the machines' events, machines interleaved). Details:
-   claude-context `robochart-isacircus-gen/reports/2026-11-29-one-to-many.md`.
+   silently wrong too (many-to-one renaming of the machines' events, machines interleaved). Details of the check
+   (29 Nov 2026, generator cea6889, AgriRobot Enriched of branch `one-to-many`, five one-to-many connections; nothing
+   loaded in Isabelle): with the checks, AgriRobot.rct and UVCController.rct are refused by RoboTool's validator
+   (6 errors "... already has a connection" in UVCController.rct); the module-level fan-out gives no error. With
+   `nocheck`: at module level every connection gets its own buffer, the buffers are interleaved and synchronised with
+   composeControllers on the source event, so each output reaches exactly one target, chosen nondeterministically; at
+   controller level there are no buffers, each machine's input is renamed to the controller's event (many-to-one) and
+   the machines are interleaved, so again exactly one machine takes each event. The intended meaning (every target
+   gets its own copy) would need the targets to synchronise on the source event; it is not defined by the manual's
+   rules as they are; no fix made.
 
 Draft of the RoboTool issue (English):
 

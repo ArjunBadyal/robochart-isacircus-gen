@@ -3,7 +3,8 @@
 # through the parent chain every 3 s and records pid/ppid/pgid/lstart/args in <log>.procs.
 # At the end (normal end or timeout) every recorded process still alive with its recorded start time is ours; its
 # process group is stopped (kill -- -PGID) only if EVERY member of the group is a recorded process with its recorded
-# start time (global CLAUDE.md, "Stopping processes"); otherwise the group is left alone and reported. Afterwards any
+# start time (never stop processes by name or start date: Isabelle sessions of the user, of jEdit or of RoboTool's
+# "isabelle server" may run at the same time); otherwise the group is left alone and reported. Afterwards any
 # recorded process still alive is reported as LEFTOVER. Memory guard: if MemAvailable < MEMMIN MB (default 2500) while
 # the command runs, the same stop is made at once (MEMGUARD in <log>.procs). A CLOCKJUMP line means the machine was
 # suspended during the run; then the run time and a DEADLINE stop are not meaningful.

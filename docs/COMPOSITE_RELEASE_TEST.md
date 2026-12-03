@@ -224,7 +224,7 @@ offered the new version by their automatic update check.
 
 ## 11. Second search for the ITP models and re-check of FF, GG, HH (22 Nov 2026, evening)
 
-Investigation only; nothing in any repository changed except this document and CLAUDE.md. Models taken with
+Investigation only; nothing in any repository changed except this document. Models taken with
 `git archive` / `git show` from RoboChart2Circus_development_repo (no checkout); generator versions exported
 to the scratchpad with `git archive`; all generation with dev-tools GenAll (its loader is the current
 RctLoader for every version: for versions before 25e7662 this is NOT how they ran).
@@ -440,7 +440,7 @@ the scripts fail on the new output is withdrawn.
   correct change (a fix); the hand edits are no longer needed.
 - The sequential composition after an assume (E1, G3, G4): the generator's form since the ITP rules; NOT a
   regression. Moving it under the assume is the remaining manual step (to-do after the release: generate that
-  form, CLAUDE.md).
+  form; done on 3 Dec 2026 for the Trans core, docs/TRANS_CORE_AND_PER_MACHINE.md).
 - CDA (L3): issue II, a regression of 9faa957 against the (also wrong) form of the ITP rules; fixed below.
 No difference is a regression of the proofs except II.
 

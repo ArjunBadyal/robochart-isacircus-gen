@@ -158,8 +158,7 @@ function and size of a set (toolkitCallName) are written as calls of GENERATOR_E
 GENERATOR_ERROR_no_precondition_guard_<function>; before, each stopped the generation. Isabelle stops at the
 command containing the marker. The type name clash of issue W still stops the generation here (M2M): a
 declaration under a marker name would be a valid declaration, and every reference to the type is printed by
-its unqualified name, so no marker can make Isabelle stop at the right place (generator CLAUDE.md, "M2T
-errors and output").
+its unqualified name, so no marker can make Isabelle stop at the right place.
 
 16 Nov 2026, branch composite-states (Fang); check REMOVED 23 Nov 2026
 Exit actions of inner states and input triggers: from 16 to 23 Nov 2026 a check exitTriggerConflicts (at
@@ -292,7 +291,7 @@ IsabelleKeywords; plugin handler and dev-tools GenAll): RoboTool's checks of eve
 RoboChart validator) and the reserved names (docs/RESERVED_NAMES.md); an error refuses the generation.
 
 29 Nov 2026, branch controller-layer (Fang)
-Issue HH, fix (a) (report claude-context robochart-isacircus-gen/reports/2026-11-29-HH-AgriRobot-step1.md, Section 2):
+Issue HH, fix (a) (definitions of the AgriRobot models spread over several files):
 absorbReferencedResources is called for every model, rooted at the resource of the selected file (before: only with a
 module, rooted at the module), after selectedPackage has fixed the package of the selected file (before: the first
 non-toolkit package of RC!RCPackage.all(), chosen after the absorption). The translation loops (modules, controllers,
@@ -313,8 +312,8 @@ controller only; two machines requiring the same constant declare it once. Befor
 controller that requires a constant did not load in Isabelle ("Extra variables on rhs"; the ITP LRE models).
 
 29 Nov 2026, branch controller-layer (Fang)
-The unbound x of the trigger renaming (Rule 42), fix (b) of Fang (report claude-context
-robochart-isacircus-gen/reports/2026-11-29-unbound-x-renaming.md): the metamodel's AssignmentPairs has an optional
+The unbound x of the trigger renaming (Rule 42), fix (b) of Fang (the pairs of the renaming used x without binding
+it, and the value of an event with a type was lost): the metamodel's AssignmentPairs has an optional
 declList; renameTriggerEventsDecls declares the bound variables of each pair of ncBehaviour (x : NIDS_<FQN>, or
 (x, v) : NIDS_<FQN> x T for an event of type T). The left-hand sides stay <e>_<FQN>__in\<^bold>.x. The HOL-CSP
 templates bind the declared names (no longer the literal x, nor the value by channelArities, for this renaming);
@@ -333,19 +332,19 @@ context of their own, as in RoboTool's CSP-M (CStatementGenerator.xtend 219-228,
 read and no assume is put around them; each statement in them keeps its own context (Rules 70, 72). Before, as
 Rule 65 reads literally, the variables of the whole sequence were read first (and wrapped in an assume on a
 transition) and then read again by each statement (docs/SEMANTICS_DIFFERENCES.md entry 37). Changes the output of
-models with sequences or parentheses whose statements read variables (report claude-context
-robochart-isacircus-gen/reports/2026-11-30-item4-seq-reads.md); the ITP Trans-core configurations still give the
-results of the paper.
+models with sequences or parentheses whose statements read variables (in the full regression of 30 Nov 2026 only
+GasAnalysis and LRE); the ITP Trans-core configurations still give the results of the paper.
 
 1 Dec 2026, branch controller-layer (Fang) / generator problem 4, item 2.3 decided
 The case split of 212ca54 is removed again (metamodel ActionPara.caseSplitTerms, guardSplitTerms and its helpers,
 the case_tac in the template). Template circusM2T_HOLCSP_trans_core.egl only: the Trans-core lemma uses
 deadlock_free_trans (AG-dev Proof_Methods: deadlock_free' as before 2.2, then auto with atLeast0_atMost_Suc on the
 remaining coverage goals, skipped when no goal remains); goals that remain (e.g. the exhaustiveness of an
-enumeration, Executive exec, ITP GasAnalysis) are left to sledgehammer in the Verify flow (Fang's principle,
-claude-context robochart-isacircus-gen/CLAUDE.md, Proof-side notes). New at the end of the Trans-core theory: an ML
-block that prints DDLF_EXPECTED <n> and one DDLF_RESULT line per Trans-core lemma (PROVED, ORACLE, FAILED, MISSING).
-Report robochart-isacircus-gen/reports/2026-12-01-method-split-test.md.
+enumeration, Executive exec, ITP GasAnalysis) are left to sledgehammer in the Verify flow (Fang's principle: the
+generated proof stays one general method; what it leaves is found by sledgehammer and written back, not by special
+cases in the generator). New at the end of the Trans-core theory: an ML block that prints DDLF_EXPECTED <n> and one
+DDLF_RESULT line per Trans-core lemma (PROVED, ORACLE, FAILED, MISSING); results are counted lemma by lemma from these
+lines, never from the absence of errors in the log.
 ******************************/
 
 
@@ -407,7 +406,8 @@ To extend the operation createchanParaNC() by adding two channels: aviol and gvi
 TBD: Rule 55 and Rule 68
 ******************************/
 
-//Owner of the paragraphs (3 Dec 2026, decision of Fang; attribute owner of Para in circus_metamodel.ecore; reports/2026-12-02-per-machine-ownership.md):
+//Owner of the paragraphs (3 Dec 2026, decision of Fang; attribute owner of Para in circus_metamodel.ecore,
+//documented there):
 //the component whose paragraphs are being created: the FQN of a state machine, "controller <FQN>", "operation <FQN>"
 //or "module <FQN>"; "" outside any component (types, constants, functions, the channel terminate). Set by the four
 //translation operations of the components (createModuleAsProcessPara, createControllerAsProcessPara,
@@ -5340,8 +5340,8 @@ operation renameTriggerEventsPairL(nc:RC!NodeContainer): Sequence<String>{
 	return pairL;
 }
 
-/* CSP Rule 42 - the bound variables (29 Nov 2026, fix (b) of Fang for the unbound x; report claude-context
-   robochart-isacircus-gen/reports/2026-11-29-unbound-x-renaming.md). One declaration per pair of
+/* CSP Rule 42 - the bound variables (29 Nov 2026, fix (b) of Fang for the unbound x of the trigger
+   renaming). One declaration per pair of
    renameTriggerEventsPairL/R, in the same order (AssignmentPairs.declList, a deviation from CZT documented in the
    metamodel): the node identifier x : NIDS_<FQN of nc> (CSP-M "| x____ <- NIDS"), and for an event with a type T also
    its value v, declared as the tuple (x, v) : NIDS_<FQN> x T (the type of the trigger channel, createchanParaNC).
@@ -6518,7 +6518,7 @@ operation RC!Transition createTransitionAsCircusAction4TransCore(): Z!CircusActi
 		
 		var action3_right;
 		if(self.action != null){
-			//Assume scope (2 Dec 2026, decision of Fang; reports/2026-12-02-assume-scope-design.md): each
+			//Assume scope (2 Dec 2026, decision of Fang; docs/TRANS_CORE_AND_PER_MACHINE.md): each
 			//statement and everything after it (the later statements and K) under the assume of the statement:
 			//exited -> [[S1 ; ... ; Sk ; K]]cps, so that after a violated assumption (aviol) the transition does
 			//not continue (assume(I, Trans(n), Body) of the ITP paper). Trans core only.
@@ -6718,7 +6718,7 @@ operation trigger(t: RC!Transition): Z!PrefixingAction{
 
 
 
-//Rule 55 for the Trans core (assume scope, 2 Dec 2026, decision of Fang; reports/2026-12-02-assume-scope-code.md 3.3):
+//Rule 55 for the Trans core (assume scope, 2 Dec 2026, decision of Fang):
 //the trigger followed by rest. With an input trigger e?x the value received is an assumption on the environment
 //and its write a guarantee: e?x -> assume True (Transc n__id) ((SSTOP /\ guar True (set_x!x -> Skip)) ; rest)
 //(G3 of the ITP paper). Without an input, unchanged: trigger(t) ; rest.
@@ -7155,7 +7155,8 @@ operation Z!CircusAction createActionPara(name: String): Z!ActionPara{
 	return para;
 }
 
-//Owner of the paragraphs (3 Dec 2026, decision of Fang; attribute owner of Para in circus_metamodel.ecore; reports/2026-12-02-per-machine-ownership.md):
+//Owner of the paragraphs (3 Dec 2026, decision of Fang; attribute owner of Para in circus_metamodel.ecore,
+//documented there):
 //the paragraph gets the component being translated (currentOwner), if any
 operation Z!Para markOwner(): Z!Para{
 	if(currentOwner <> ""){
@@ -7852,7 +7853,7 @@ operation RC!Statement createStmtInContextAsAction(): Z!CircusAction{
 	}
 }
 
-//Trans core only (assume scope, 2 Dec 2026, decision of Fang; reports/2026-12-02-assume-scope-code.md 3.2): the
+//Trans core only (assume scope, 2 Dec 2026, decision of Fang): the
 //statement followed by the continuation K, with the reads of the statement and an assume around "statement ; K",
 //so that K is not executed after a violated assumption: assume(I, Transc(n), Body) of the ITP paper, with
 //I = True as placeholder. A sequence and a parenthesised statement have no context of their own (item 4 of

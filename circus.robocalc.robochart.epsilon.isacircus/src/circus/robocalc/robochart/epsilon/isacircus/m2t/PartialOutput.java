@@ -18,7 +18,7 @@ import org.eclipse.epsilon.egl.spec.EglTemplateSpecification;
 import org.eclipse.epsilon.eol.exceptions.EolRuntimeException;
 
 /**
- * Partial output of a template that fails (16 Nov 2026, Fang; generator CLAUDE.md, "M2T errors and output").
+ * Partial output of a template that fails (16 Nov 2026, Fang).
  *
  * Before: CircusM2T.egx ran its three rules (IsaCircus, HOL-CSP, Trans core) in one EgxModule.execute(); an EGL
  * template is evaluated into an output buffer and written only when it completes, so an exception in a template

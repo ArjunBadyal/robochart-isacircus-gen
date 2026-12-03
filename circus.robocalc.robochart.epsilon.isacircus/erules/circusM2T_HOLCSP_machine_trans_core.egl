@@ -1,5 +1,5 @@
-[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026; claude-context robochart-isacircus-gen/reports/
-2026-12-02-per-machine-design.md 2.2). The Trans core of ONE state machine (variable machine: its FQN, the owner of
+[*3 Dec 2026 (decisions of Fang of 2 and 3 Dec 2026;
+docs/TRANS_CORE_AND_PER_MACHINE.md). The Trans core of ONE state machine (variable machine: its FQN, the owner of
 its paragraphs, splitByMachine.eol), or of one operation definition (machine = "operation <FQN>"): the node identifiers of its node containers, a chan_event with only the channels
 that its Transc paragraphs use (and share, for SSTOP), assume, guar, SSTOP, the locale trans_core_action with its
 Transc paragraphs (one per node container), the two lemmas of each and the DDLF block. It imports the common
@@ -71,8 +71,8 @@ lemma [%=z.version%][%=actpara.lemmaSuffix()%]_trans_core_findcounterexample:
 [%}%]
 end
 
-[*DDLF_RESULT: as in circusM2T_HOLCSP_trans_core.egl (counting rule: claude-context robochart-isacircus-gen/CLAUDE.md,
-Proof-side notes); DDLF_EXPECTED is the number of Transc paragraphs of this machine.*]
+[*DDLF_RESULT: as in circusM2T_HOLCSP_trans_core.egl (counting rule: docs/TRANS_CORE_AND_PER_MACHINE.md,
+Verify); DDLF_EXPECTED is the number of Transc paragraphs of this machine.*]
 ML \<open>
   fun ddlf_result name =
     let

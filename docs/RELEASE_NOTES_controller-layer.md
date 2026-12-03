@@ -77,7 +77,7 @@ ITP Trans-core configurations give the results of the paper as before.
 ## Fixed: Verify (deadlock-freedom check of the Trans core)
 
 Three problems of Verify in the version released on main (`RunIsabelleHandler`, plugin 1.0.0.202611271208 and
-earlier), found on 1 Dec 2026 (report `reports/2026-12-01-method-split-test.md` in claude-context):
+earlier), found on 1 Dec 2026 (test of the case split and of Verify on the AgriRobot Executive and the ITP models):
 
 1. The sledgehammer proof was cut at `by `: `extractTryThis` took the text from "by " on, so a suggestion
    `using Mode.exhaust by blast` was written back as `by blast` and its facts were lost (on the AgriRobot Executive
@@ -117,8 +117,7 @@ Fixes of 3 Dec 2026 (Fang's RoboTool test of plugin 1.0.0.202612022207):
 
 ## Changed: the Trans core is generated per state machine (3 Dec 2026)
 
-Decisions of Fang of 2 and 3 Dec 2026 (claude-context `robochart-isacircus-gen/reports/2026-12-02-per-machine-design.md`,
-`-ownership.md`). In `hol-csp_gen/`, besides the full HOL-CSP (unchanged):
+Decisions of Fang of 2 and 3 Dec 2026 (design and checks: `docs/TRANS_CORE_AND_PER_MACHINE.md`). In `hol-csp_gen/`, besides the full HOL-CSP (unchanged):
 
 - `HOLCSP_common_<model>_<time>.thy`: the types, enumerations, records, constants and functions of the model, once.
   The discrete cpo instances of `int`, `nat`, `bool`, `real`, `char` are in the library
@@ -140,8 +139,7 @@ theory stops with a `GENERATOR ERROR` naming the operation's paragraph).
 
 ## Changed: assume scope in the Trans core (3 Dec 2026)
 
-Decision of Fang, 2 Dec 2026 (claude-context `robochart-isacircus-gen/reports/2026-12-02-assume-scope-design.md`,
-`-code.md`). In Transc, the assume of a statement of a transition action now covers the rest of the transition (the
+Decision of Fang, 2 Dec 2026 (design, equality proof and checks: `docs/TRANS_CORE_AND_PER_MACHINE.md`). In Transc, the assume of a statement of a transition action now covers the rest of the transition (the
 later statements and `enter_tgt -> Transc(tgt)`), as `assume(I, Trans(n), Body)` of the ITP 2026 paper, and an input
 trigger `e?x` is followed by `assume True (Transc n) ((SSTOP /\ guar True (set_x!x -> Skip)) ; ...)`. With True the
 meaning is unchanged; after a violated invariant the transition no longer continues. Only the Trans core: Trans, the

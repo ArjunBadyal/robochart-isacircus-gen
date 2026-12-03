@@ -12,7 +12,7 @@ last disjunct "rn_a outside the domain ∧ rn_b = rn_a".
 
 - Generator, 4 Nov 2026 (issues F, G, I; commits 95ecf71 printer, d3b858a no duplicates and identity outside
   the domain, 92da3be parameterised endpoints): the printer above. Regression then: ex12, ex10 load; Legitimate
-  after fixes C, D. Generator CLAUDE.md, "Batch 2".
+  after fixes C, D.
 - AG-dev 569f606 (2 Nov 2026): `Relational_Renaming.thy` in RC_HOL-CSP (four lemmas that did not check removed);
   ex12 s1 renaming pilot (quick_and_dirty, laws for Interrupt and Seq with sorry, not merged).
 - AG-dev edee426 (3 Nov 2026) and a5f1576 (6 Nov 2026, on master): `Relational_Renaming_Laws.thy` (82 lemmas):

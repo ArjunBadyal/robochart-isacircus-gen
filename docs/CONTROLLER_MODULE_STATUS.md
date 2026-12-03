@@ -200,7 +200,8 @@ declared three times, `set_EXT_obs`, `arrival_in`, `arrival_out`, `aviol`, `gvio
   `IsaCircus_enriched_example_robot_DDLK_t.thy`, chantype at line 38; printed by circusM2T.egl 101-115).
 - Not caused by the switched-off part: the controller code runs; the names are unqualified by design (CS header
   92: "The event channels <e>_in / <e>_out are deliberately not qualified (connections match them by name)";
-  variables of interfaces keep short names, CLAUDE.md "FQN pre-processing restored"). JJ is the other side: in the
+  variables of interfaces keep short names: the FQN pre-processing of RC2Z renames only the variables and constants
+  declared directly in a state machine). JJ is the other side: in the
   machine-only case nobody declares the interface constant.
 
 ### 2.3 Further obstacles once the printing is enabled (all in code that has never been loaded in Isabelle)
@@ -210,7 +211,7 @@ declared three times, `set_EXT_obs`, `arrival_in`, `arrival_out`, `aviol`, `gvio
    (`dti/original/csp-gen/defs/Adaptation_Adaptation.csp` ~6233-6262); here both sides are the same constructor.
    Qualified event channels (like the commented line 406) plus renaming to the controller's names are needed.
 2. Old IsaCircus event syntax in Rules 15 and 22: `con.eto.name + "\\<cdot>in"` etc. at RC2Z 1833-1839 and 2704-2711
-   (CLAUDE.md "Other known open issues" item 4 cites the old lines 1525-1531, 2396-2402). Output: `rn_a =
+   (lines 1525-1531, 2396-2402 before 23 Nov 2026). Output: `rn_a =
    arrival\<cdot>in` (itp_run line 557-558), not a constructor.
 3. Synchronisation sets on non-channels: `renStmEvts` adds `con.efrom.name` (2749) and `"set_" + v.name` for
    required constants (2755); output `\<lbrakk> { arrival,set_dest,terminate } \<rbrakk>` (itp_run 559). `arrival`
@@ -336,7 +337,9 @@ Changes needed (assessment):
    createchanParaModule (1259-1370), `sem__events_stm_` (4153-4180), `sharedVarSet` (5074), the renamings of Rules
    15, 16, 22, 23 (1803-1890, 2673-2759) and Rule 25 (2762-2806). aviol/gviol (4189), OpCall (4089-4092, 2322-2325,
    1292-1295) and terminate (336) must be declared once. The proof theories of AG-dev rely on the current names
-   (e.g. `a__in`, `share`, `set_x`); any renaming changes them (CLAUDE.md, trigger-fqn-naming lesson).
+   (e.g. `a__in`, `share`, `set_x`); any renaming changes them (lesson of trigger-fqn-naming, 14 Nov 2026: proof
+   theories that copy generated text verbatim must copy it again from each newly generated file, and the order of
+   the elements of generated sets differs between runs).
 2. RC2Z output structure: today one `Z!Spec` with one `Z!ZSect` "circus" (createZSect at 427, createSpec 3596-3602).
    The metamodel already has sections with parents (`createZSect(name, paras, parents)` 3605-3620, `Z!Parent`
    3632-3636), which could carry the import structure: one ZSect per component, parents = the sections it uses.
@@ -385,8 +388,7 @@ Changes needed (assessment):
     `Seq_Legitimate.thy`); a split into common + machine theory changes their imports and, if names are qualified,
     their copied definitions (`sync_set_gen`, `Rint`, `SG`).
 
-Files read: `~/Git/claude-context/robochart-isacircus-gen/CLAUDE.md` (DD 818-830, JJ 919-923, open issue 4 at 1154);
-`~/Git/robochart-isacircus-gen/docs/COMPOSITE_RELEASE_TEST.md` (89, 101, 119, 158, 279-280, 368-370).
+Also read: `docs/COMPOSITE_RELEASE_TEST.md` (89, 101, 119, 158, 279-280, 368-370) and the notes on issues DD and JJ.
 
 ## 5. Renaming, process and action, channel names (23 Nov 2026, second read-only pass)
 

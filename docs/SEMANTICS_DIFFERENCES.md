@@ -38,15 +38,16 @@ Sources:
     `NIDS` [CTransitionGenerator.xtend 39-47](https://github.com/UoY-RoboStar/robochart-csp-gen/blob/a6412b40c83ded4ab2c18c2b9bd28575ec270983/circus.robocalc.robochart.generator.csp/src/circus/robocalc/robochart/generator/csp/comp/untimed/CTransitionGenerator.xtend#L39-L47)
 - This generator: operations of `circus.robocalc.robochart.epsilon.isacircus/erules/RC2Z.eol` and of the
   templates, named by operation (line numbers change).
-- Other records: the generator's CLAUDE.md (in the claude-context repository; issue letters), the research
-  notes `docs/COMPOSITE_STATES_RESEARCH.md` (branch `composite-research`), the proof repository's CLAUDE.md
-  (differences D1 to D4 of the FDR comparison on Legitimate).
+- Other records: the research notes `docs/COMPOSITE_STATES_RESEARCH.md` (branch `composite-research`), the FDR
+  comparison on Legitimate in the proof repository (RoboChart-Deadlock-HOLCSP-AG-dev,
+  `stm_nodes_and_parallel/parallel-DTI-Legitimate/`, differences D1 to D4). Issue letters (C, HH, JJ, ...) are the
+  labels of the generator's issue list, also used in the commit messages.
 
 Kinds: **semantic** (the processes differ), **form** (written differently, same semantics), **manual
 incomplete** (the manual omits or under-specifies it), **convention** (the manual says nothing; a choice of
 the generator).
 
-Categories (1 Dec 2026, Fang's classification request; report claude-context `reports/2026-12-01-manual-issues-draft.md`):
+Categories (1 Dec 2026, Fang's classification request):
 **(a)** error of the manual, confirmed by an author (who, when, how); **(b)** suspected error of the manual, not
 confirmed; **(c)** a choice of this generator (equivalent to the manual, or the manual says nothing); **(d)** bug of
 RoboTool's CSP-M generator. Manual issue numbers refer to `UoY-RoboStar/robochart-reference`.
@@ -398,7 +399,8 @@ RoboTool's CSP-M generator. Manual issue numbers refer to `UoY-RoboStar/robochar
   container part and machine part); one pair `exit`/`exited` per container (the inner pair is hidden inside
   `Behaviour`, so the outside sees one pair as in the CSP-M; equivalence NOT checked with FDR).
 - Kind: convention (and form for the exit/exited pairs).
-- Background: generator CLAUDE.md, decision of Fang of 14 Nov 2026 (scheme A); research notes 3.4, 4.1.
+- Background: decision of Fang of 14 Nov 2026 (scheme A: a trigger channel is named `<e>_<container FQN>__in`);
+  research notes 3.4, 4.1.
 - Status: adopted on `trigger-fqn-naming` and `composite-states` (not yet on `main`).
 
 ## 14. Implementation forms of the CSP-M (no difference in meaning)
@@ -412,8 +414,8 @@ RoboTool's CSP-M generator. Manual issue numbers refer to `UoY-RoboStar/robochar
   ([C12], `state.csp` line 20, copied into `csp-gen/defs/state_defs.csp`), with FDR's built-in `RUN`: the same
   process. The timed library defines `CRUN(x__) = RUN(union(x__,{tock}))` (`state_timed.csp` line 21), which
   belongs to the timed semantics and is not compared here. Checked by reading the sources, not with FDR.
-- Kind: form. Source: proof repository CLAUDE.md (FDR comparison on Legitimate, all assertions pass,
-  checked with FDR).
+- Kind: form. Source: the FDR comparison on Legitimate in the proof repository
+  (`stm_nodes_and_parallel/parallel-DTI-Legitimate/`, all assertions pass, checked with FDR).
 - Status: no action.
 
 ## 15. Metamodel deviations from CZT
@@ -601,7 +603,7 @@ RoboTool's CSP-M generator. Manual issue numbers refer to `UoY-RoboStar/robochar
   required by the machine ObsD, so `set_Ext_vid(obs,ObsD)` would be neither synchronised nor hidden. Asked again.
 - Third answer of Alvaro (email, 1 Dec 2026): `rvars = {| m : ms; v : requiredVariables(m) @ set_Ext_vid(v,m) |}`
   (not over `requiredVariables(c)`), as the CSP-M and this generator; he asked for a GitHub issue recording the change,
-  to be reviewed later (draft A1 in claude-context `reports/2026-12-01-manual-issues-draft.md`). This settles the
+  to be reviewed later (draft A1 of that issue, 1 Dec 2026, not filed yet). This settles the
   question of 27 Nov 2026. Rule 22 (no renaming pair for the variables) was not part of the answer.
 - Kind: error of the manual (confirmed by Alvaro, 26 Nov 2026).
 - Status: adopted 25 Nov 2026 (controller-layer); confirmed in principle by Alvaro on 26 Nov 2026; the extent of
@@ -842,7 +844,7 @@ implemented (test models mod1, mod_term, mod_op).
   ^in__: NIDS.InOut`), and FDR stops: `defs/ev_in_esc.csp:44:10-11: Unexpected token ^`.
 - The HOL-CSP generator is not affected (`out_in`, `out_out`).
 - Models in AG-dev with an event named `out`: composite-tests c2_entry_exit, c6_nested, c8_exit_input; regression-tests
-  mm_enums, ll_records. Checked 28 Nov 2026 in all documents and reports of AG-dev, this repository and claude-context:
+  mm_enums, ll_records. Checked 28 Nov 2026 in all documents of AG-dev, of this repository and of the working notes:
   no "checked with FDR" result was obtained on RoboTool's CSP-M of any of them. The CSP-M of c1-c6 was read only
   (composite-states research, "scheme checked by reading"); c8, mm_enums and ll_records were generated and loaded in
   Isabelle with the HOL-CSP generator only.
@@ -917,10 +919,9 @@ implemented (test models mod1, mod_term, mod_op).
   get events, and the values of the outer reads are not used), so a difference of form, not of behaviour. At the
   Trans and Trans-core level, where the reads are visible events with arbitrary values, the correction removes the
   outer reads and the outer assume.
-- Effect (full regression, 30 Nov 2026; models and counts in claude-context
-  `robochart-isacircus-gen/reports/2026-11-30-item4-seq-reads.md`): only reads and assumes are removed. The ITP
+- Effect (full regression of all regression models, 30 Nov 2026: only GasAnalysis and LRE change): only reads and
+  assumes are removed. The ITP
   Trans-core configurations give the results of the paper with the new output as with the old: running example and
   TurtleBot unchanged; GasAnalysis (hand edits G3, G4; G4 now at the read of `gs` of the first statement, as in the
   ITP's own theory) and LRE proved in both.
-- Status: CORRECTED as the CSP-M, 30 Nov 2026 (impact assessment of 29 Nov 2026 in
-  `robochart-isacircus-gen/reports/2026-11-29-seq-reads.md`).
+- Status: CORRECTED as the CSP-M, 30 Nov 2026 (after an impact assessment of 29 Nov 2026).

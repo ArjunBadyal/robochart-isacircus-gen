@@ -1,6 +1,6 @@
 /****************************
-Markers for known unsupported or erroneous input (16 Nov 2026, Fang; generator CLAUDE.md, "M2T errors and
-output"). Imported by RC2Z.eol and by the three templates circusM2T.egl, circusM2T_HOLCSP.egl and
+Markers for known unsupported or erroneous input (16 Nov 2026, Fang: the generation should
+not stop on such input; Isabelle stops at the marker and names it). Imported by RC2Z.eol and by the three templates circusM2T.egl, circusM2T_HOLCSP.egl and
 circusM2T_HOLCSP_trans_core.egl (as tupleSelection.eol and toolkitFunctions.eol).
 
 Generator convention, not a rule of the manual. Where the generator meets a case that it knows it cannot
