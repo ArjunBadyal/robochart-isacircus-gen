@@ -6479,29 +6479,30 @@ operation RC!Transition createTransitionAsCircusAction4TransCore(): Z!CircusActi
 					
 		//action1: trigger; action2: interruptAction1 ; action3: interruptAction(SStop, SeqAction )
 		
-		var action1 = trigger(self);
-		
 		//to create action2: exit
 		var rightAction1 = createPrefixingAction(createSynchCommunication("exit_"+nc(self).FQN()), createSkipAction());
 		var action2 = createAction2("InterruptAction", "SSTOP".createCallAction(), rightAction1);
 		
-		//to create action3_inner_1: exited
-		var prefixedAction = self.createTrActionAsCircusAction();
-		
-		
-		var action3_inner_1 = createPrefixingAction(createSynchCommunication("exited_"+nc(self).FQN()), prefixedAction);
-		
-		
-		//to create action3_inner_2: enter
+		//K: the rest of the transition after its action, enter_tgt -> Transc(tgt)
 		var action3_inner_2 = createPrefixingAction(createSynchCommunication("enter_" + self.target.FQN()), ("Transc_" + nc(self).FQN()).createCallAction(Sequence{"NID_" + self.target.FQN()}.createRefExprSeq(false,false))  );
-				
-		var action3_right = createAction2("SeqAction", action3_inner_1, action3_inner_2);
 		
-		//SStop /\ ( (exited-> [[t.action]]) ; (enter_t.target -> Skip))
+		var action3_right;
+		if(self.action != null){
+			//Assume scope (2 Dec 2026, decision of Fang; reports/2026-12-02-assume-scope-design.md): each
+			//statement and everything after it (the later statements and K) under the assume of the statement:
+			//exited -> [[S1 ; ... ; Sk ; K]]cps, so that after a violated assumption (aviol) the transition does
+			//not continue (assume(I, Trans(n), Body) of the ITP paper). Trans core only.
+			action3_right = createPrefixingAction(createSynchCommunication("exited_"+nc(self).FQN()), self.action.createStmtCPS(action3_inner_2));
+		} else {
+			//no action: unchanged, (exited -> Skip) ; K
+			var action3_inner_1 = createPrefixingAction(createSynchCommunication("exited_"+nc(self).FQN()), createSkipAction());
+			action3_right = createAction2("SeqAction", action3_inner_1, action3_inner_2);
+		}
+		
 		var action3 = createAction2("InterruptAction", "SSTOP".createCallAction(), action3_right);
 		
-		
-		circusAction = createAction2("SeqAction", action1, createAction2("SeqAction", action2, action3));
+		//trigger ; (SSTOP /\ exit) ; action3; with an input trigger the assume after the input (triggerCore)
+		circusAction = triggerCore(self, createAction2("SeqAction", action2, action3));
 		
 		
 		if(self.hasUntimedCondition()){
@@ -6519,15 +6520,16 @@ operation RC!Transition createTransitionAsCircusAction4TransCore(): Z!CircusActi
 		//action1: prefixingAction
 		
 		("line 2225, self.source.type().name = " + self.source.type().name).println();
-		var prefixedAction = self.createTrActionAsCircusAction();
+		var action2 = createPrefixingAction(createSynchCommunication("enter_" + self.target.FQN()), ("Transc_" + nc(self).FQN()).createCallAction(Sequence{"NID_" + self.target.FQN()}.createRefExprSeq(false,false)));
 		
 		/*A transition containing a trigger must start on a state, so tevent below can only return internal__.id(t.source)*/
-		var action1 = createPrefixingAction(tevent(self), prefixedAction);
-		
-		
-		var action2 = createPrefixingAction(createSynchCommunication("enter_" + self.target.FQN()), ("Transc_" + nc(self).FQN()).createCallAction(Sequence{"NID_" + self.target.FQN()}.createRefExprSeq(false,false)));
-				
-		circusAction = createAction2("SeqAction", action1, action2);
+		if(self.action != null){
+			//assume scope (2 Dec 2026), as for a state: tevent -> [[action ; K]]cps
+			circusAction = createPrefixingAction(tevent(self), self.action.createStmtCPS(action2));
+		} else {
+			var action1 = createPrefixingAction(tevent(self), createSkipAction());
+			circusAction = createAction2("SeqAction", action1, action2);
+		}
 		
 		if(self.hasUntimedCondition()){
 			var pred = self.condition.createExpr().createMemPredEquality();
@@ -6685,6 +6687,22 @@ operation trigger(t: RC!Transition): Z!PrefixingAction{
 
 
 
+
+//Rule 55 for the Trans core (assume scope, 2 Dec 2026, decision of Fang; reports/2026-12-02-assume-scope-code.md 3.3):
+//the trigger followed by rest. With an input trigger e?x the value received is an assumption on the environment
+//and its write a guarantee: e?x -> assume True (Transc n__id) ((SSTOP /\ guar True (set_x!x -> Skip)) ; rest)
+//(G3 of the ITP paper). Without an input, unchanged: trigger(t) ; rest.
+operation triggerCore(t: RC!Transition, rest: Z!CircusAction): Z!CircusAction{
+	if(t.trigger <> null and t.trigger._type = CommunicationType#INPUT){
+		var channel_name = triggerChan(t.trigger.event, nc(t));
+		var commu = createDotInputCommunication(channel_name, "NID_" + t.source.FQN(), t.trigger.parameter.name);
+		var inner_commu = createOutputCommunicationFromString("set_" + t.trigger.parameter.name, t.trigger.parameter.name, "OUTPUT");
+		var setx = createAction2("InterruptAction", "SSTOP".createCallAction(), guarOf(createPrefixingAction(inner_commu, createSkipAction())));
+		var body = createAction2("SeqAction", setx, rest);
+		return createPrefixingAction(commu, assumeOf(body, "Transc_" + nc(t).FQN()));
+	}
+	return createAction2("SeqAction", trigger(t), rest);
+}
 
 //CSP Rule 57
 operation RC!Junction createJunctionAsActionParas() {
@@ -7791,6 +7809,49 @@ operation RC!Statement createStmtInContextAsAction(): Z!CircusAction{
 		return readState(usedVariables(self), ifguard_action);
 	
 	}
+}
+
+//Trans core only (assume scope, 2 Dec 2026, decision of Fang; reports/2026-12-02-assume-scope-code.md 3.2): the
+//statement followed by the continuation K, with the reads of the statement and an assume around "statement ; K",
+//so that K is not executed after a violated assumption: assume(I, Transc(n), Body) of the ITP paper, with
+//I = True as placeholder. A sequence and a parenthesised statement have no context of their own (item 4 of
+//30 Nov 2026, as createStmtInContextAsAction): folded from the right, each statement with its own reads and
+//assume around itself and everything after it. Any other statement (if, communication, call, timed, ...) is
+//translated by createStmtAsAction as before; statements inside an if keep their own, local, assume.
+//Before (the full HOL-CSP and IsaCircus still): (assume True (P) S1) ; ... ; (assume True (P) Sk) ; K.
+operation RC!Statement createStmtCPS(K: Z!CircusAction): Z!CircusAction{
+	if(self.instanceOf(RC!SeqStatement)){
+		var k = K;
+		var i = self.statements.size() - 1;
+		while(i >= 0){
+			k = self.statements.at(i).createStmtCPS(k);
+			i = i - 1;
+		}
+		return k;
+	}
+	if(self.instanceOf(RC!ParStmt)){
+		return self.stmt.createStmtCPS(K);
+	}
+	var body = createAction2("SeqAction", self.createStmtAsAction(), K);
+	if(usedVariables(self).size() = 0){
+		return body;
+	}
+	return readState(usedVariables(self), assumeOf(body, findTrStOwnerOfStmt(self)));
+}
+
+//if True then body else aviol -> P(n__id), printed "assume True (P n__id) (body)" (shape of Rule 65 and Rule 53)
+operation assumeOf(body: Z!CircusAction, P: String): Z!CircusAction{
+	var ifAction = createGuardedAction(createTruePred(), body);
+	var elseAction = createGuardedAction(createFalsePred(),
+		createPrefixingAction(createSynchCommunication("aviol"), P.createCallAction(Sequence{"n__id"}.createRefExprSeq(false,false))));
+	return createIFGuardedCommand(Sequence{ifAction, elseAction});
+}
+
+//if True then a else gviol -> STOP, printed "guar True (a)" (shape of Rule 66)
+operation guarOf(a: Z!CircusAction): Z!CircusAction{
+	var ifAction = createGuardedAction(createTruePred(), a);
+	var elseAction = createGuardedAction(createFalsePred(), createPrefixingAction(createSynchCommunication("gviol"), createStopAction()));
+	return createIFGuardedCommand(Sequence{ifAction, elseAction});
 }
 
 //CSP Rule 65_aux
