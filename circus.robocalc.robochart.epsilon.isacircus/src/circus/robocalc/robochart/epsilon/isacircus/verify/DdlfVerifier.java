@@ -172,6 +172,14 @@ public class DdlfVerifier {
                 ld.counterexample.put(at.name, msg.text.trim());
             }
         }
+        // The server path (isabelle server, PIDE) does not enter a lemma whose proof fails: the next command reports
+        // "Bad context for command lemma -- using reset state" and the theorem does not exist, so DDLF_RESULT says
+        // MISSING; process_theories enters it (forked proof) and DDLF_RESULT says FAILED. A MISSING lemma with a
+        // "Failed to finish proof" error in its lines is therefore FAILED, with the subgoal count of that error
+        // (found in Fang's RoboTool test of 3 Dec 2026: Executive exec INCONCLUSIVE, ex10 described as MISSING).
+        for (Map.Entry<String, String> e : ld.status.entrySet()) {
+            if (e.getValue().equals("MISSING") && ld.subgoals.containsKey(e.getKey())) e.setValue("FAILED");
+        }
         return ld;
     }
 

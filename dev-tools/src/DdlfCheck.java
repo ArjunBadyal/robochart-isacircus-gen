@@ -9,6 +9,8 @@ import java.util.List;
 
 import circus.robocalc.robochart.epsilon.isacircus.verify.DdlfVerifier;
 import circus.robocalc.robochart.epsilon.isacircus.verify.ProcessTheoriesRunner;
+import circus.robocalc.robochart.epsilon.isacircus.verify.ServerRunner;
+import circus.robocalc.robochart.epsilon.isacircus.verify.TheoryRunner;
 
 /**
  * Batch deadlock-freedom check with the same logic as the plugin's Verify (class DdlfVerifier):
@@ -19,18 +21,24 @@ import circus.robocalc.robochart.epsilon.isacircus.verify.ProcessTheoriesRunner;
  *   with --in-place the file itself is checked and written back. Isabelle runs one load at a time through
  *   dev-tools/isabelle-run.sh (setsid, recorded process groups, memory guard, safety limit; default 7200 s).
  *   Output: per lemma the verdict and the details on stdout, and a table DIR/summary.tsv.
+ *   --server NAME (3 Dec 2026): the plugin's path instead of process_theories: an own isabelle server NAME is started
+ *   (never the plugin's server "isabelle"), session_start RC_HOL-CSP, every load by use_theories through ServerRunner
+ *   (the class the plugin uses), then session_stop and server -x. Run the whole DdlfCheck under a runner that records
+ *   the process groups of all descendants (the server's poly is one of them).
  */
 public class DdlfCheck {
     public static void main(String[] args) throws Exception {
         Path out = Paths.get("ddlf-check-out");
         long safety = 7200;
         boolean inPlace = false;
+        String server = null;
         List<Path> files = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--out": out = Paths.get(args[++i]); break;
                 case "--safety": safety = Long.parseLong(args[++i]); break;
                 case "--in-place": inPlace = true; break;
+                case "--server": server = args[++i]; break;
                 default: files.add(Paths.get(args[i]));
             }
         }
@@ -46,6 +54,8 @@ public class DdlfCheck {
         Path summary = out.resolve("summary.tsv");
         List<String> rows = new ArrayList<>();
         rows.add("file\tlemma\tverdict\tfirst_load\trecheck\tsledgehammer\tsuggestions\twritten_back\tcounterexample_search_timeout\tdetail");
+        String sessionId = null;
+        if (server != null) sessionId = startServer(server);
         int idx = 0;
         for (Path f : files) {
             idx++;
@@ -58,8 +68,9 @@ public class DdlfCheck {
             }
             System.out.println("== " + f);
             long t0 = System.currentTimeMillis();
-            DdlfVerifier v = new DdlfVerifier(
-                new ProcessTheoriesRunner(template, out.resolve("logs"), safety), s -> System.out.println(s));
+            TheoryRunner runner = server == null ? new ProcessTheoriesRunner(template, out.resolve("logs"), safety)
+                : new ServerRunner("isabelle", server, sessionId, safety * 1000, 2500, () -> false, s -> { });
+            DdlfVerifier v = new DdlfVerifier(runner, s -> System.out.println(s));
             DdlfVerifier.Report rep = v.verify(thy);
             System.out.print(DdlfVerifier.format(rep));
             System.out.println("   loads: " + rep.loads + ", " + (System.currentTimeMillis() - t0) / 1000 + " s"
@@ -74,5 +85,46 @@ public class DdlfCheck {
             }
             Files.write(summary, rows, StandardCharsets.UTF_8);
         }
+        if (server != null) stopServer(server, sessionId);
+    }
+
+    /** Starts the isabelle server NAME and the session RC_HOL-CSP; returns the session id. */
+    static String startServer(String name) throws Exception {
+        Process srv = new ProcessBuilder("isabelle", "server", "-n", name).redirectErrorStream(true).start();
+        java.io.BufferedReader sr = new java.io.BufferedReader(new java.io.InputStreamReader(srv.getInputStream()));
+        String l = sr.readLine();
+        System.out.println("server: " + l);
+        Process c = new ProcessBuilder("isabelle", "client", "-n", name).redirectErrorStream(true).start();
+        java.io.BufferedWriter w = new java.io.BufferedWriter(new java.io.OutputStreamWriter(c.getOutputStream()));
+        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()));
+        w.write("session_start {\"session\": \"RC_HOL-CSP\"}\n"); w.flush();
+        String sid = null;
+        while ((l = r.readLine()) != null) {
+            if (l.startsWith("FINISHED")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"session_id\":\"([^\"]+)\"").matcher(l);
+                if (m.find()) sid = m.group(1);
+                break;
+            }
+            if (l.startsWith("FAILED") || l.startsWith("ERROR")) throw new IllegalStateException("session_start: " + l);
+        }
+        w.close();
+        c.destroy();   // the client is a JVM of its own; the session stays in the server
+        c.waitFor();
+        System.out.println("session: " + sid);
+        return sid;
+    }
+
+    static void stopServer(String name, String sid) throws Exception {
+        Process c = new ProcessBuilder("isabelle", "client", "-n", name).redirectErrorStream(true).start();
+        java.io.BufferedWriter w = new java.io.BufferedWriter(new java.io.OutputStreamWriter(c.getOutputStream()));
+        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()));
+        w.write("session_stop {\"session_id\": \"" + sid + "\"}\n"); w.flush();
+        String l;
+        while ((l = r.readLine()) != null) if (l.startsWith("FINISHED") || l.startsWith("FAILED")) break;
+        w.close();
+        c.destroy();
+        c.waitFor();
+        new ProcessBuilder("isabelle", "server", "-n", name, "-x").inheritIO().start().waitFor();
+        System.out.println("server " + name + " stopped");
     }
 }

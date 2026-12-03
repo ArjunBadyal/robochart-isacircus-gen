@@ -220,7 +220,7 @@ public class RunIsabelleHandler extends AbstractHandler {
     }
 
     private static void stopSessionStatic() throws IOException {
-        Process process = new ProcessBuilder("isabelle", "client", "-n", ISABELLE_NAME).start();
+        Process process = new ProcessBuilder(isabellePath, "client", "-n", ISABELLE_NAME).start();
         try (BufferedWriter writer = new BufferedWriter(
                     new OutputStreamWriter(process.getOutputStream()));
              BufferedReader reader = new BufferedReader(
@@ -246,18 +246,77 @@ public class RunIsabelleHandler extends AbstractHandler {
     }
 
     // ── Find Isabelle executable ──────────────────────────────────────────────
+    /* 3 Dec 2026 (Fang's RoboTool test): started from the desktop icon, RoboTool does not have the PATH of the
+       user's shell, and "which isabelle" failed ("Isabelle not found in PATH"). Now, in this order:
+       1. the setting: the Java system property isacircus.isabelle (a line -Disacircus.isabelle=<path> after -vmargs
+          in RoboTool's eclipse.ini), the environment variable ISACIRCUS_ISABELLE, or the first line of the file
+          ~/.isacircus/isabelle_path; each is the path of the isabelle executable (…/bin/isabelle);
+       2. isabelle in RoboTool's PATH;
+       3. isabelle in the PATH of a login shell (bash -lc "command -v isabelle"), which reads the user's profile;
+       4. common install locations: ~/Isabelle*/bin/isabelle, ~/Isabelle/Isabelle* /bin/isabelle, /opt/Isabelle*,
+          /usr/local/Isabelle*, ~/Applications/Isabelle*.app/bin/isabelle (macOS); the newest name first.
+       If none is found, the error says where to set the path. */
+    static final String SETTING_FILE = System.getProperty("user.home") + "/.isacircus/isabelle_path";
+
     private String findIsabelleExecutable() throws IOException {
-        try {
-            String os = System.getProperty("os.name").toLowerCase();
-            String command = os.contains("win") ? "where" : "which";
-            Process process = new ProcessBuilder(command, "isabelle").start();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream()))) {
-                String path = reader.readLine();
-                if (path != null && !path.isEmpty()) return path.trim();
+        java.util.List<String> tried = new java.util.ArrayList<>();
+        String[] settings = { System.getProperty("isacircus.isabelle"), System.getenv("ISACIRCUS_ISABELLE"), readSettingFile() };
+        String[] settingNames = { "system property isacircus.isabelle", "environment variable ISACIRCUS_ISABELLE", SETTING_FILE };
+        for (int i = 0; i < settings.length; i++) {
+            if (settings[i] == null || settings[i].trim().isEmpty()) continue;
+            File f = new File(settings[i].trim());
+            if (f.isFile() && f.canExecute()) return f.getAbsolutePath();
+            throw new IOException("The Isabelle path set in the " + settingNames[i] + " (" + settings[i].trim()
+                + ") is not an executable file. Set the path of .../Isabelle<version>/bin/isabelle there.");
+        }
+        boolean win = System.getProperty("os.name").toLowerCase().contains("win");
+        String p = firstLine(new ProcessBuilder(win ? "where" : "which", "isabelle"));
+        if (p != null) return p;
+        tried.add("PATH");
+        if (!win) {
+            p = firstLine(new ProcessBuilder("bash", "-lc", "command -v isabelle"));
+            if (p != null && new File(p).isFile()) return p;
+            tried.add("PATH of a login shell");
+        }
+        String home = System.getProperty("user.home");
+        java.util.List<File> candidates = new java.util.ArrayList<>();
+        for (String[] dirPat : new String[][] { { home, "Isabelle" }, { home + "/Isabelle", "Isabelle" },
+                { "/opt", "Isabelle" }, { "/usr/local", "Isabelle" }, { home + "/Applications", "Isabelle" } }) {
+            File[] ds = new File(dirPat[0]).listFiles((d, n) -> n.startsWith(dirPat[1]));
+            if (ds == null) continue;
+            java.util.Arrays.sort(ds, (x, y) -> y.getName().compareTo(x.getName()));
+            for (File d : ds) {
+                File exe = new File(d, "bin/isabelle");
+                if (exe.isFile() && exe.canExecute()) candidates.add(exe);
             }
-        } catch (Exception e) { /* fall through */ }
-        throw new IOException("Isabelle not found in PATH.");
+            tried.add(dirPat[0] + "/" + dirPat[1] + "*/bin/isabelle");
+        }
+        if (!candidates.isEmpty()) return candidates.get(0).getAbsolutePath();
+        throw new IOException("Isabelle not found (looked in: " + String.join(", ", tried) + "). Set the path of the "
+            + "isabelle executable (.../Isabelle<version>/bin/isabelle) in one of: the file " + SETTING_FILE
+            + " (one line), the environment variable ISACIRCUS_ISABELLE, or a line -Disacircus.isabelle=<path> after "
+            + "-vmargs in RoboTool's eclipse.ini; then run Verify again.");
+    }
+
+    private static String readSettingFile() {
+        try {
+            java.util.List<String> ls = java.nio.file.Files.readAllLines(new File(SETTING_FILE).toPath());
+            return ls.isEmpty() ? null : ls.get(0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String firstLine(ProcessBuilder pb) {
+        try {
+            Process process = pb.start();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String path = reader.readLine();
+                process.waitFor();
+                if (path != null && !path.trim().isEmpty()) return path.trim();
+            }
+        } catch (Exception e) { /* not found */ }
+        return null;
     }
 
     // ── Start Isabelle server ─────────────────────────────────────────────────
@@ -311,7 +370,7 @@ public class RunIsabelleHandler extends AbstractHandler {
     // ── Send session_start and get session ID ─────────────────────────────────
     private String sendCommandAndGetSessionId(String jsonPayload, String command,
             DualOutput out) throws IOException {
-        Process process = new ProcessBuilder("isabelle", "client", "-n", ISABELLE_NAME).start();
+        Process process = new ProcessBuilder(isabellePath, "client", "-n", ISABELLE_NAME).start();
         try (BufferedWriter writer = new BufferedWriter(
                     new OutputStreamWriter(process.getOutputStream()));
              BufferedReader reader = new BufferedReader(
